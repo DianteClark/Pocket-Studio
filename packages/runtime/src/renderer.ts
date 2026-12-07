@@ -227,10 +227,17 @@ export class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.disable(gl.SCISSOR_TEST);
 
+    this.setCamera(cameraX, cameraY);
+  }
+
+  /** Change the camera mid-frame (e.g. per layer for parallax). Flushes queued sprites first. */
+  setCamera(cameraX: number, cameraY: number) {
+    this.flush();
+    const { width, height } = this.resolution;
     // World (y down, origin top-left of the camera) → clip space (y up, -1..1).
     const sx = 2 / width;
     const sy = -2 / height;
-    gl.uniform4f(this.uView, sx, sy, -1 - cameraX * sx, 1 - cameraY * sy);
+    this.gl.uniform4f(this.uView, sx, sy, -1 - cameraX * sx, 1 - cameraY * sy);
   }
 
   /**

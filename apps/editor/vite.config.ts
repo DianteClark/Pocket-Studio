@@ -6,7 +6,7 @@ import { resolveInside } from '@pocket-studio/format/node';
 import { loadProjectResponse } from './src/main/load.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const projectDir = resolve(process.env.PS_PROJECT ?? resolve(here, '../../examples/test-scene'));
+const projectDir = resolve(process.env.PS_PROJECT ?? resolve(here, '../../examples/platformer'));
 
 const MIME: Record<string, string> = {
   '.png': 'image/png',

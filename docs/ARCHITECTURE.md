@@ -59,7 +59,9 @@ Stable ids for everything, sorted pretty-printed JSON, a format version with aut
 
 - Fixed 60 Hz logic with interpolated rendering; deterministic (seeded RNG), which rewind and replays will rely on.
 - Scenes → layers → instances. Object types are sprites (sprite sheets with named animations) or boxes (placeholders).
-- Behaviors add abilities. Built in so far: `bounce`, `rotate`, `eightDirection`, `stayInScene`.
+- Behaviors add abilities. Built in so far: `platformer` (run, jump, gravity, coyote time, jump buffering, variable jump height), `solid` (full or one-way), `cameraFollow`, `eightDirection`, `bounce`, `rotate`, `stayInScene`.
+- Collision: axis-separated movement against solids, sub-stepped so fast objects can't tunnel through thin platforms.
+- Camera: follows with smoothing, clamped to the scene; each layer has its own parallax.
 - Input is mapped to named actions (`left`, `jump`) and latched once per tick.
 - Budgets: 5,000 moving sprites at 60 fps on a mid-range laptop; under 1 MB of engine code in a web export before assets (currently ~21 KB including the editor UI).
 

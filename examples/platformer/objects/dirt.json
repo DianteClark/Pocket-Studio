@@ -1,0 +1,28 @@
+{
+  "animations": {
+    "dirt": {
+      "fps": 0,
+      "frames": [
+        1
+      ],
+      "loop": false
+    }
+  },
+  "behaviors": [
+    {
+      "props": {
+        "oneWay": false
+      },
+      "type": "solid"
+    }
+  ],
+  "defaultAnimation": "dirt",
+  "frameHeight": 16,
+  "frameWidth": 16,
+  "id": "dirt",
+  "image": "art/ground.png",
+  "kind": "sprite",
+  "name": "Dirt",
+  "originX": 0,
+  "originY": 0
+}

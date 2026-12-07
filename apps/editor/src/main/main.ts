@@ -34,8 +34,8 @@ function writeSettings(s: { lastProject?: string }) {
 /** The example project bundled with the app: opened on first run. */
 function exampleProject(): string {
   return app.isPackaged
-    ? join(process.resourcesPath, 'examples', 'test-scene')
-    : join(app.getAppPath(), '..', '..', 'examples', 'test-scene');
+    ? join(process.resourcesPath, 'examples', 'platformer')
+    : join(app.getAppPath(), '..', '..', 'examples', 'platformer');
 }
 
 function createWindow() {
