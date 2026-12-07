@@ -1,0 +1,4525 @@
+{
+  "backgroundColor": "#2d4a2a",
+  "eventSheet": "world-events",
+  "height": 320,
+  "id": "world",
+  "layers": [
+    {
+      "id": "ground",
+      "instances": [
+        {
+          "id": "f0-0",
+          "object": "grass",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "f1-0",
+          "object": "grass",
+          "x": 16,
+          "y": 0
+        },
+        {
+          "id": "f2-0",
+          "object": "grass",
+          "x": 32,
+          "y": 0
+        },
+        {
+          "id": "f3-0",
+          "object": "grass",
+          "x": 48,
+          "y": 0
+        },
+        {
+          "id": "f4-0",
+          "object": "grass",
+          "x": 64,
+          "y": 0
+        },
+        {
+          "id": "f5-0",
+          "object": "grass",
+          "x": 80,
+          "y": 0
+        },
+        {
+          "id": "f6-0",
+          "object": "grass",
+          "x": 96,
+          "y": 0
+        },
+        {
+          "id": "f7-0",
+          "object": "grass",
+          "x": 112,
+          "y": 0
+        },
+        {
+          "id": "f8-0",
+          "object": "grass",
+          "x": 128,
+          "y": 0
+        },
+        {
+          "id": "f9-0",
+          "object": "grass",
+          "x": 144,
+          "y": 0
+        },
+        {
+          "id": "f10-0",
+          "object": "grass",
+          "x": 160,
+          "y": 0
+        },
+        {
+          "id": "f11-0",
+          "object": "grass",
+          "x": 176,
+          "y": 0
+        },
+        {
+          "id": "f12-0",
+          "object": "grass",
+          "x": 192,
+          "y": 0
+        },
+        {
+          "id": "f13-0",
+          "object": "grass",
+          "x": 208,
+          "y": 0
+        },
+        {
+          "id": "f14-0",
+          "object": "grass",
+          "x": 224,
+          "y": 0
+        },
+        {
+          "id": "f15-0",
+          "object": "path",
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "f16-0",
+          "object": "grass",
+          "x": 256,
+          "y": 0
+        },
+        {
+          "id": "f17-0",
+          "object": "grass",
+          "x": 272,
+          "y": 0
+        },
+        {
+          "id": "f18-0",
+          "object": "grass",
+          "x": 288,
+          "y": 0
+        },
+        {
+          "id": "f19-0",
+          "object": "grass",
+          "x": 304,
+          "y": 0
+        },
+        {
+          "id": "f20-0",
+          "object": "grass",
+          "x": 320,
+          "y": 0
+        },
+        {
+          "id": "f21-0",
+          "object": "grass",
+          "x": 336,
+          "y": 0
+        },
+        {
+          "id": "f22-0",
+          "object": "grass",
+          "x": 352,
+          "y": 0
+        },
+        {
+          "id": "f23-0",
+          "object": "grass",
+          "x": 368,
+          "y": 0
+        },
+        {
+          "id": "f24-0",
+          "object": "grass",
+          "x": 384,
+          "y": 0
+        },
+        {
+          "id": "f25-0",
+          "object": "grass",
+          "x": 400,
+          "y": 0
+        },
+        {
+          "id": "f26-0",
+          "object": "grass",
+          "x": 416,
+          "y": 0
+        },
+        {
+          "id": "f27-0",
+          "object": "grass",
+          "x": 432,
+          "y": 0
+        },
+        {
+          "id": "f28-0",
+          "object": "grass",
+          "x": 448,
+          "y": 0
+        },
+        {
+          "id": "f29-0",
+          "object": "grass",
+          "x": 464,
+          "y": 0
+        },
+        {
+          "id": "f0-1",
+          "object": "grass",
+          "x": 0,
+          "y": 16
+        },
+        {
+          "id": "f1-1",
+          "object": "grass",
+          "x": 16,
+          "y": 16
+        },
+        {
+          "id": "f2-1",
+          "object": "grass",
+          "x": 32,
+          "y": 16
+        },
+        {
+          "id": "f3-1",
+          "object": "grass",
+          "x": 48,
+          "y": 16
+        },
+        {
+          "id": "f4-1",
+          "object": "grass",
+          "x": 64,
+          "y": 16
+        },
+        {
+          "id": "f5-1",
+          "object": "grass",
+          "x": 80,
+          "y": 16
+        },
+        {
+          "id": "f6-1",
+          "object": "grass",
+          "x": 96,
+          "y": 16
+        },
+        {
+          "id": "f7-1",
+          "object": "grass",
+          "x": 112,
+          "y": 16
+        },
+        {
+          "id": "f8-1",
+          "object": "grass",
+          "x": 128,
+          "y": 16
+        },
+        {
+          "id": "f9-1",
+          "object": "grass",
+          "x": 144,
+          "y": 16
+        },
+        {
+          "id": "f10-1",
+          "object": "grass",
+          "x": 160,
+          "y": 16
+        },
+        {
+          "id": "f11-1",
+          "object": "grass",
+          "x": 176,
+          "y": 16
+        },
+        {
+          "id": "f12-1",
+          "object": "grass",
+          "x": 192,
+          "y": 16
+        },
+        {
+          "id": "f13-1",
+          "object": "grass",
+          "x": 208,
+          "y": 16
+        },
+        {
+          "id": "f14-1",
+          "object": "grass",
+          "x": 224,
+          "y": 16
+        },
+        {
+          "id": "f15-1",
+          "object": "path",
+          "x": 240,
+          "y": 16
+        },
+        {
+          "id": "f16-1",
+          "object": "grass",
+          "x": 256,
+          "y": 16
+        },
+        {
+          "id": "f17-1",
+          "object": "grass",
+          "x": 272,
+          "y": 16
+        },
+        {
+          "id": "f18-1",
+          "object": "grass",
+          "x": 288,
+          "y": 16
+        },
+        {
+          "id": "f19-1",
+          "object": "grass",
+          "x": 304,
+          "y": 16
+        },
+        {
+          "id": "f20-1",
+          "object": "grass",
+          "x": 320,
+          "y": 16
+        },
+        {
+          "id": "f21-1",
+          "object": "grass",
+          "x": 336,
+          "y": 16
+        },
+        {
+          "id": "f22-1",
+          "object": "grass",
+          "x": 352,
+          "y": 16
+        },
+        {
+          "id": "f23-1",
+          "object": "grass",
+          "x": 368,
+          "y": 16
+        },
+        {
+          "id": "f24-1",
+          "object": "grass",
+          "x": 384,
+          "y": 16
+        },
+        {
+          "id": "f25-1",
+          "object": "grass",
+          "x": 400,
+          "y": 16
+        },
+        {
+          "id": "f26-1",
+          "object": "grass",
+          "x": 416,
+          "y": 16
+        },
+        {
+          "id": "f27-1",
+          "object": "grass",
+          "x": 432,
+          "y": 16
+        },
+        {
+          "id": "f28-1",
+          "object": "grass",
+          "x": 448,
+          "y": 16
+        },
+        {
+          "id": "f29-1",
+          "object": "grass",
+          "x": 464,
+          "y": 16
+        },
+        {
+          "id": "f0-2",
+          "object": "grass",
+          "x": 0,
+          "y": 32
+        },
+        {
+          "id": "f1-2",
+          "object": "grass",
+          "x": 16,
+          "y": 32
+        },
+        {
+          "id": "f2-2",
+          "object": "grass",
+          "x": 32,
+          "y": 32
+        },
+        {
+          "id": "f3-2",
+          "object": "grass",
+          "x": 48,
+          "y": 32
+        },
+        {
+          "id": "f4-2",
+          "object": "grass",
+          "x": 64,
+          "y": 32
+        },
+        {
+          "id": "f5-2",
+          "object": "grass",
+          "x": 80,
+          "y": 32
+        },
+        {
+          "id": "f6-2",
+          "object": "grass",
+          "x": 96,
+          "y": 32
+        },
+        {
+          "id": "f7-2",
+          "object": "grass",
+          "x": 112,
+          "y": 32
+        },
+        {
+          "id": "f8-2",
+          "object": "grass",
+          "x": 128,
+          "y": 32
+        },
+        {
+          "id": "f9-2",
+          "object": "grass",
+          "x": 144,
+          "y": 32
+        },
+        {
+          "id": "f10-2",
+          "object": "grass",
+          "x": 160,
+          "y": 32
+        },
+        {
+          "id": "f11-2",
+          "object": "grass",
+          "x": 176,
+          "y": 32
+        },
+        {
+          "id": "f12-2",
+          "object": "grass",
+          "x": 192,
+          "y": 32
+        },
+        {
+          "id": "f13-2",
+          "object": "grass",
+          "x": 208,
+          "y": 32
+        },
+        {
+          "id": "f14-2",
+          "object": "grass",
+          "x": 224,
+          "y": 32
+        },
+        {
+          "id": "f15-2",
+          "object": "path",
+          "x": 240,
+          "y": 32
+        },
+        {
+          "id": "f16-2",
+          "object": "grass",
+          "x": 256,
+          "y": 32
+        },
+        {
+          "id": "f17-2",
+          "object": "grass",
+          "x": 272,
+          "y": 32
+        },
+        {
+          "id": "f18-2",
+          "object": "grass",
+          "x": 288,
+          "y": 32
+        },
+        {
+          "id": "f19-2",
+          "object": "grass",
+          "x": 304,
+          "y": 32
+        },
+        {
+          "id": "f20-2",
+          "object": "grass",
+          "x": 320,
+          "y": 32
+        },
+        {
+          "id": "f21-2",
+          "object": "grass",
+          "x": 336,
+          "y": 32
+        },
+        {
+          "id": "f22-2",
+          "object": "grass",
+          "x": 352,
+          "y": 32
+        },
+        {
+          "id": "f23-2",
+          "object": "grass",
+          "x": 368,
+          "y": 32
+        },
+        {
+          "id": "f24-2",
+          "object": "grass",
+          "x": 384,
+          "y": 32
+        },
+        {
+          "id": "f25-2",
+          "object": "grass",
+          "x": 400,
+          "y": 32
+        },
+        {
+          "id": "f26-2",
+          "object": "grass",
+          "x": 416,
+          "y": 32
+        },
+        {
+          "id": "f27-2",
+          "object": "grass",
+          "x": 432,
+          "y": 32
+        },
+        {
+          "id": "f28-2",
+          "object": "grass",
+          "x": 448,
+          "y": 32
+        },
+        {
+          "id": "f29-2",
+          "object": "grass",
+          "x": 464,
+          "y": 32
+        },
+        {
+          "id": "f0-3",
+          "object": "grass",
+          "x": 0,
+          "y": 48
+        },
+        {
+          "id": "f1-3",
+          "object": "grass",
+          "x": 16,
+          "y": 48
+        },
+        {
+          "id": "f2-3",
+          "object": "grass",
+          "x": 32,
+          "y": 48
+        },
+        {
+          "id": "f3-3",
+          "object": "grass",
+          "x": 48,
+          "y": 48
+        },
+        {
+          "id": "f4-3",
+          "object": "grass",
+          "x": 64,
+          "y": 48
+        },
+        {
+          "id": "f5-3",
+          "object": "grass",
+          "x": 80,
+          "y": 48
+        },
+        {
+          "id": "f6-3",
+          "object": "grass",
+          "x": 96,
+          "y": 48
+        },
+        {
+          "id": "f7-3",
+          "object": "grass",
+          "x": 112,
+          "y": 48
+        },
+        {
+          "id": "f8-3",
+          "object": "grass",
+          "x": 128,
+          "y": 48
+        },
+        {
+          "id": "f9-3",
+          "object": "grass",
+          "x": 144,
+          "y": 48
+        },
+        {
+          "id": "f10-3",
+          "object": "grass",
+          "x": 160,
+          "y": 48
+        },
+        {
+          "id": "f11-3",
+          "object": "grass",
+          "x": 176,
+          "y": 48
+        },
+        {
+          "id": "f12-3",
+          "object": "grass",
+          "x": 192,
+          "y": 48
+        },
+        {
+          "id": "f13-3",
+          "object": "grass",
+          "x": 208,
+          "y": 48
+        },
+        {
+          "id": "f14-3",
+          "object": "grass",
+          "x": 224,
+          "y": 48
+        },
+        {
+          "id": "f15-3",
+          "object": "path",
+          "x": 240,
+          "y": 48
+        },
+        {
+          "id": "f16-3",
+          "object": "grass",
+          "x": 256,
+          "y": 48
+        },
+        {
+          "id": "f17-3",
+          "object": "grass",
+          "x": 272,
+          "y": 48
+        },
+        {
+          "id": "f18-3",
+          "object": "grass",
+          "x": 288,
+          "y": 48
+        },
+        {
+          "id": "f19-3",
+          "object": "grass",
+          "x": 304,
+          "y": 48
+        },
+        {
+          "id": "f20-3",
+          "object": "grass",
+          "x": 320,
+          "y": 48
+        },
+        {
+          "id": "f21-3",
+          "object": "grass",
+          "x": 336,
+          "y": 48
+        },
+        {
+          "id": "f22-3",
+          "object": "grass",
+          "x": 352,
+          "y": 48
+        },
+        {
+          "id": "f23-3",
+          "object": "grass",
+          "x": 368,
+          "y": 48
+        },
+        {
+          "id": "f24-3",
+          "object": "grass",
+          "x": 384,
+          "y": 48
+        },
+        {
+          "id": "f25-3",
+          "object": "grass",
+          "x": 400,
+          "y": 48
+        },
+        {
+          "id": "f26-3",
+          "object": "grass",
+          "x": 416,
+          "y": 48
+        },
+        {
+          "id": "f27-3",
+          "object": "grass",
+          "x": 432,
+          "y": 48
+        },
+        {
+          "id": "f28-3",
+          "object": "grass",
+          "x": 448,
+          "y": 48
+        },
+        {
+          "id": "f29-3",
+          "object": "grass",
+          "x": 464,
+          "y": 48
+        },
+        {
+          "id": "f0-4",
+          "object": "grass",
+          "x": 0,
+          "y": 64
+        },
+        {
+          "id": "f1-4",
+          "object": "grass",
+          "x": 16,
+          "y": 64
+        },
+        {
+          "id": "f2-4",
+          "object": "grass",
+          "x": 32,
+          "y": 64
+        },
+        {
+          "id": "f3-4",
+          "object": "grass",
+          "x": 48,
+          "y": 64
+        },
+        {
+          "id": "f4-4",
+          "object": "grass",
+          "x": 64,
+          "y": 64
+        },
+        {
+          "id": "f5-4",
+          "object": "path",
+          "x": 80,
+          "y": 64
+        },
+        {
+          "id": "f6-4",
+          "object": "path",
+          "x": 96,
+          "y": 64
+        },
+        {
+          "id": "f7-4",
+          "object": "path",
+          "x": 112,
+          "y": 64
+        },
+        {
+          "id": "f8-4",
+          "object": "path",
+          "x": 128,
+          "y": 64
+        },
+        {
+          "id": "f9-4",
+          "object": "path",
+          "x": 144,
+          "y": 64
+        },
+        {
+          "id": "f10-4",
+          "object": "path",
+          "x": 160,
+          "y": 64
+        },
+        {
+          "id": "f11-4",
+          "object": "path",
+          "x": 176,
+          "y": 64
+        },
+        {
+          "id": "f12-4",
+          "object": "grass",
+          "x": 192,
+          "y": 64
+        },
+        {
+          "id": "f13-4",
+          "object": "grass",
+          "x": 208,
+          "y": 64
+        },
+        {
+          "id": "f14-4",
+          "object": "grass",
+          "x": 224,
+          "y": 64
+        },
+        {
+          "id": "f15-4",
+          "object": "path",
+          "x": 240,
+          "y": 64
+        },
+        {
+          "id": "f16-4",
+          "object": "grass",
+          "x": 256,
+          "y": 64
+        },
+        {
+          "id": "f17-4",
+          "object": "grass",
+          "x": 272,
+          "y": 64
+        },
+        {
+          "id": "f18-4",
+          "object": "grass",
+          "x": 288,
+          "y": 64
+        },
+        {
+          "id": "f19-4",
+          "object": "grass",
+          "x": 304,
+          "y": 64
+        },
+        {
+          "id": "f20-4",
+          "object": "grass",
+          "x": 320,
+          "y": 64
+        },
+        {
+          "id": "f21-4",
+          "object": "grass",
+          "x": 336,
+          "y": 64
+        },
+        {
+          "id": "f22-4",
+          "object": "grass",
+          "x": 352,
+          "y": 64
+        },
+        {
+          "id": "f23-4",
+          "object": "grass",
+          "x": 368,
+          "y": 64
+        },
+        {
+          "id": "f24-4",
+          "object": "grass",
+          "x": 384,
+          "y": 64
+        },
+        {
+          "id": "f25-4",
+          "object": "grass",
+          "x": 400,
+          "y": 64
+        },
+        {
+          "id": "f26-4",
+          "object": "grass",
+          "x": 416,
+          "y": 64
+        },
+        {
+          "id": "f27-4",
+          "object": "grass",
+          "x": 432,
+          "y": 64
+        },
+        {
+          "id": "f28-4",
+          "object": "grass",
+          "x": 448,
+          "y": 64
+        },
+        {
+          "id": "f29-4",
+          "object": "grass",
+          "x": 464,
+          "y": 64
+        },
+        {
+          "id": "f0-5",
+          "object": "grass",
+          "x": 0,
+          "y": 80
+        },
+        {
+          "id": "f1-5",
+          "object": "grass",
+          "x": 16,
+          "y": 80
+        },
+        {
+          "id": "f2-5",
+          "object": "grass",
+          "x": 32,
+          "y": 80
+        },
+        {
+          "id": "f3-5",
+          "object": "grass",
+          "x": 48,
+          "y": 80
+        },
+        {
+          "id": "f4-5",
+          "object": "grass",
+          "x": 64,
+          "y": 80
+        },
+        {
+          "id": "f5-5",
+          "object": "grass",
+          "x": 80,
+          "y": 80
+        },
+        {
+          "id": "f6-5",
+          "object": "grass",
+          "x": 96,
+          "y": 80
+        },
+        {
+          "id": "f7-5",
+          "object": "grass",
+          "x": 112,
+          "y": 80
+        },
+        {
+          "id": "f8-5",
+          "object": "grass",
+          "x": 128,
+          "y": 80
+        },
+        {
+          "id": "f9-5",
+          "object": "grass",
+          "x": 144,
+          "y": 80
+        },
+        {
+          "id": "f10-5",
+          "object": "grass",
+          "x": 160,
+          "y": 80
+        },
+        {
+          "id": "f11-5",
+          "object": "grass",
+          "x": 176,
+          "y": 80
+        },
+        {
+          "id": "f12-5",
+          "object": "grass",
+          "x": 192,
+          "y": 80
+        },
+        {
+          "id": "f13-5",
+          "object": "grass",
+          "x": 208,
+          "y": 80
+        },
+        {
+          "id": "f14-5",
+          "object": "grass",
+          "x": 224,
+          "y": 80
+        },
+        {
+          "id": "f15-5",
+          "object": "path",
+          "x": 240,
+          "y": 80
+        },
+        {
+          "id": "f16-5",
+          "object": "grass",
+          "x": 256,
+          "y": 80
+        },
+        {
+          "id": "f17-5",
+          "object": "grass",
+          "x": 272,
+          "y": 80
+        },
+        {
+          "id": "f18-5",
+          "object": "grass",
+          "x": 288,
+          "y": 80
+        },
+        {
+          "id": "f19-5",
+          "object": "grass",
+          "x": 304,
+          "y": 80
+        },
+        {
+          "id": "f20-5",
+          "object": "grass",
+          "x": 320,
+          "y": 80
+        },
+        {
+          "id": "f21-5",
+          "object": "grass",
+          "x": 336,
+          "y": 80
+        },
+        {
+          "id": "f22-5",
+          "object": "grass",
+          "x": 352,
+          "y": 80
+        },
+        {
+          "id": "f23-5",
+          "object": "grass",
+          "x": 368,
+          "y": 80
+        },
+        {
+          "id": "f24-5",
+          "object": "grass",
+          "x": 384,
+          "y": 80
+        },
+        {
+          "id": "f25-5",
+          "object": "grass",
+          "x": 400,
+          "y": 80
+        },
+        {
+          "id": "f26-5",
+          "object": "grass",
+          "x": 416,
+          "y": 80
+        },
+        {
+          "id": "f27-5",
+          "object": "grass",
+          "x": 432,
+          "y": 80
+        },
+        {
+          "id": "f28-5",
+          "object": "grass",
+          "x": 448,
+          "y": 80
+        },
+        {
+          "id": "f29-5",
+          "object": "grass",
+          "x": 464,
+          "y": 80
+        },
+        {
+          "id": "f0-6",
+          "object": "grass",
+          "x": 0,
+          "y": 96
+        },
+        {
+          "id": "f1-6",
+          "object": "grass",
+          "x": 16,
+          "y": 96
+        },
+        {
+          "id": "f2-6",
+          "object": "grass",
+          "x": 32,
+          "y": 96
+        },
+        {
+          "id": "f3-6",
+          "object": "grass",
+          "x": 48,
+          "y": 96
+        },
+        {
+          "id": "f4-6",
+          "object": "grass",
+          "x": 64,
+          "y": 96
+        },
+        {
+          "id": "f5-6",
+          "object": "grass",
+          "x": 80,
+          "y": 96
+        },
+        {
+          "id": "f6-6",
+          "object": "grass",
+          "x": 96,
+          "y": 96
+        },
+        {
+          "id": "f7-6",
+          "object": "grass",
+          "x": 112,
+          "y": 96
+        },
+        {
+          "id": "f8-6",
+          "object": "grass",
+          "x": 128,
+          "y": 96
+        },
+        {
+          "id": "f9-6",
+          "object": "grass",
+          "x": 144,
+          "y": 96
+        },
+        {
+          "id": "f10-6",
+          "object": "grass",
+          "x": 160,
+          "y": 96
+        },
+        {
+          "id": "f11-6",
+          "object": "grass",
+          "x": 176,
+          "y": 96
+        },
+        {
+          "id": "f12-6",
+          "object": "grass",
+          "x": 192,
+          "y": 96
+        },
+        {
+          "id": "f13-6",
+          "object": "grass",
+          "x": 208,
+          "y": 96
+        },
+        {
+          "id": "f14-6",
+          "object": "grass",
+          "x": 224,
+          "y": 96
+        },
+        {
+          "id": "f15-6",
+          "object": "path",
+          "x": 240,
+          "y": 96
+        },
+        {
+          "id": "f16-6",
+          "object": "grass",
+          "x": 256,
+          "y": 96
+        },
+        {
+          "id": "f17-6",
+          "object": "grass",
+          "x": 272,
+          "y": 96
+        },
+        {
+          "id": "f18-6",
+          "object": "grass",
+          "x": 288,
+          "y": 96
+        },
+        {
+          "id": "f19-6",
+          "object": "grass",
+          "x": 304,
+          "y": 96
+        },
+        {
+          "id": "f20-6",
+          "object": "grass",
+          "x": 320,
+          "y": 96
+        },
+        {
+          "id": "f21-6",
+          "object": "grass",
+          "x": 336,
+          "y": 96
+        },
+        {
+          "id": "f22-6",
+          "object": "grass",
+          "x": 352,
+          "y": 96
+        },
+        {
+          "id": "f23-6",
+          "object": "grass",
+          "x": 368,
+          "y": 96
+        },
+        {
+          "id": "f24-6",
+          "object": "grass",
+          "x": 384,
+          "y": 96
+        },
+        {
+          "id": "f25-6",
+          "object": "grass",
+          "x": 400,
+          "y": 96
+        },
+        {
+          "id": "f26-6",
+          "object": "grass",
+          "x": 416,
+          "y": 96
+        },
+        {
+          "id": "f27-6",
+          "object": "grass",
+          "x": 432,
+          "y": 96
+        },
+        {
+          "id": "f28-6",
+          "object": "grass",
+          "x": 448,
+          "y": 96
+        },
+        {
+          "id": "f29-6",
+          "object": "grass",
+          "x": 464,
+          "y": 96
+        },
+        {
+          "id": "f0-7",
+          "object": "grass",
+          "x": 0,
+          "y": 112
+        },
+        {
+          "id": "f1-7",
+          "object": "grass",
+          "x": 16,
+          "y": 112
+        },
+        {
+          "id": "f2-7",
+          "object": "grass",
+          "x": 32,
+          "y": 112
+        },
+        {
+          "id": "f3-7",
+          "object": "grass",
+          "x": 48,
+          "y": 112
+        },
+        {
+          "id": "f4-7",
+          "object": "grass",
+          "x": 64,
+          "y": 112
+        },
+        {
+          "id": "f5-7",
+          "object": "grass",
+          "x": 80,
+          "y": 112
+        },
+        {
+          "id": "f6-7",
+          "object": "grass",
+          "x": 96,
+          "y": 112
+        },
+        {
+          "id": "f7-7",
+          "object": "grass",
+          "x": 112,
+          "y": 112
+        },
+        {
+          "id": "f8-7",
+          "object": "grass",
+          "x": 128,
+          "y": 112
+        },
+        {
+          "id": "f9-7",
+          "object": "grass",
+          "x": 144,
+          "y": 112
+        },
+        {
+          "id": "f10-7",
+          "object": "grass",
+          "x": 160,
+          "y": 112
+        },
+        {
+          "id": "f11-7",
+          "object": "grass",
+          "x": 176,
+          "y": 112
+        },
+        {
+          "id": "f12-7",
+          "object": "grass",
+          "x": 192,
+          "y": 112
+        },
+        {
+          "id": "f13-7",
+          "object": "grass",
+          "x": 208,
+          "y": 112
+        },
+        {
+          "id": "f14-7",
+          "object": "grass",
+          "x": 224,
+          "y": 112
+        },
+        {
+          "id": "f15-7",
+          "object": "path",
+          "x": 240,
+          "y": 112
+        },
+        {
+          "id": "f16-7",
+          "object": "grass",
+          "x": 256,
+          "y": 112
+        },
+        {
+          "id": "f17-7",
+          "object": "grass",
+          "x": 272,
+          "y": 112
+        },
+        {
+          "id": "f18-7",
+          "object": "grass",
+          "x": 288,
+          "y": 112
+        },
+        {
+          "id": "f19-7",
+          "object": "grass",
+          "x": 304,
+          "y": 112
+        },
+        {
+          "id": "f20-7",
+          "object": "grass",
+          "x": 320,
+          "y": 112
+        },
+        {
+          "id": "f21-7",
+          "object": "grass",
+          "x": 336,
+          "y": 112
+        },
+        {
+          "id": "f22-7",
+          "object": "grass",
+          "x": 352,
+          "y": 112
+        },
+        {
+          "id": "f23-7",
+          "object": "grass",
+          "x": 368,
+          "y": 112
+        },
+        {
+          "id": "f24-7",
+          "object": "grass",
+          "x": 384,
+          "y": 112
+        },
+        {
+          "id": "f25-7",
+          "object": "grass",
+          "x": 400,
+          "y": 112
+        },
+        {
+          "id": "f26-7",
+          "object": "grass",
+          "x": 416,
+          "y": 112
+        },
+        {
+          "id": "f27-7",
+          "object": "grass",
+          "x": 432,
+          "y": 112
+        },
+        {
+          "id": "f28-7",
+          "object": "grass",
+          "x": 448,
+          "y": 112
+        },
+        {
+          "id": "f29-7",
+          "object": "grass",
+          "x": 464,
+          "y": 112
+        },
+        {
+          "id": "f0-8",
+          "object": "grass",
+          "x": 0,
+          "y": 128
+        },
+        {
+          "id": "f1-8",
+          "object": "grass",
+          "x": 16,
+          "y": 128
+        },
+        {
+          "id": "f2-8",
+          "object": "grass",
+          "x": 32,
+          "y": 128
+        },
+        {
+          "id": "f3-8",
+          "object": "grass",
+          "x": 48,
+          "y": 128
+        },
+        {
+          "id": "f4-8",
+          "object": "grass",
+          "x": 64,
+          "y": 128
+        },
+        {
+          "id": "f5-8",
+          "object": "grass",
+          "x": 80,
+          "y": 128
+        },
+        {
+          "id": "f6-8",
+          "object": "grass",
+          "x": 96,
+          "y": 128
+        },
+        {
+          "id": "f7-8",
+          "object": "grass",
+          "x": 112,
+          "y": 128
+        },
+        {
+          "id": "f8-8",
+          "object": "grass",
+          "x": 128,
+          "y": 128
+        },
+        {
+          "id": "f9-8",
+          "object": "grass",
+          "x": 144,
+          "y": 128
+        },
+        {
+          "id": "f10-8",
+          "object": "grass",
+          "x": 160,
+          "y": 128
+        },
+        {
+          "id": "f11-8",
+          "object": "grass",
+          "x": 176,
+          "y": 128
+        },
+        {
+          "id": "f12-8",
+          "object": "grass",
+          "x": 192,
+          "y": 128
+        },
+        {
+          "id": "f13-8",
+          "object": "grass",
+          "x": 208,
+          "y": 128
+        },
+        {
+          "id": "f14-8",
+          "object": "grass",
+          "x": 224,
+          "y": 128
+        },
+        {
+          "id": "f15-8",
+          "object": "path",
+          "x": 240,
+          "y": 128
+        },
+        {
+          "id": "f16-8",
+          "object": "grass",
+          "x": 256,
+          "y": 128
+        },
+        {
+          "id": "f17-8",
+          "object": "grass",
+          "x": 272,
+          "y": 128
+        },
+        {
+          "id": "f18-8",
+          "object": "grass",
+          "x": 288,
+          "y": 128
+        },
+        {
+          "id": "f19-8",
+          "object": "grass",
+          "x": 304,
+          "y": 128
+        },
+        {
+          "id": "f20-8",
+          "object": "grass",
+          "x": 320,
+          "y": 128
+        },
+        {
+          "id": "f21-8",
+          "object": "grass",
+          "x": 336,
+          "y": 128
+        },
+        {
+          "id": "f22-8",
+          "object": "grass",
+          "x": 352,
+          "y": 128
+        },
+        {
+          "id": "f23-8",
+          "object": "grass",
+          "x": 368,
+          "y": 128
+        },
+        {
+          "id": "f24-8",
+          "object": "grass",
+          "x": 384,
+          "y": 128
+        },
+        {
+          "id": "f25-8",
+          "object": "grass",
+          "x": 400,
+          "y": 128
+        },
+        {
+          "id": "f26-8",
+          "object": "grass",
+          "x": 416,
+          "y": 128
+        },
+        {
+          "id": "f27-8",
+          "object": "grass",
+          "x": 432,
+          "y": 128
+        },
+        {
+          "id": "f28-8",
+          "object": "grass",
+          "x": 448,
+          "y": 128
+        },
+        {
+          "id": "f29-8",
+          "object": "grass",
+          "x": 464,
+          "y": 128
+        },
+        {
+          "id": "f0-9",
+          "object": "grass",
+          "x": 0,
+          "y": 144
+        },
+        {
+          "id": "f1-9",
+          "object": "grass",
+          "x": 16,
+          "y": 144
+        },
+        {
+          "id": "f2-9",
+          "object": "grass",
+          "x": 32,
+          "y": 144
+        },
+        {
+          "id": "f3-9",
+          "object": "grass",
+          "x": 48,
+          "y": 144
+        },
+        {
+          "id": "f4-9",
+          "object": "grass",
+          "x": 64,
+          "y": 144
+        },
+        {
+          "id": "f5-9",
+          "object": "grass",
+          "x": 80,
+          "y": 144
+        },
+        {
+          "id": "f6-9",
+          "object": "grass",
+          "x": 96,
+          "y": 144
+        },
+        {
+          "id": "f7-9",
+          "object": "grass",
+          "x": 112,
+          "y": 144
+        },
+        {
+          "id": "f8-9",
+          "object": "grass",
+          "x": 128,
+          "y": 144
+        },
+        {
+          "id": "f9-9",
+          "object": "grass",
+          "x": 144,
+          "y": 144
+        },
+        {
+          "id": "f10-9",
+          "object": "grass",
+          "x": 160,
+          "y": 144
+        },
+        {
+          "id": "f11-9",
+          "object": "grass",
+          "x": 176,
+          "y": 144
+        },
+        {
+          "id": "f12-9",
+          "object": "grass",
+          "x": 192,
+          "y": 144
+        },
+        {
+          "id": "f13-9",
+          "object": "grass",
+          "x": 208,
+          "y": 144
+        },
+        {
+          "id": "f14-9",
+          "object": "grass",
+          "x": 224,
+          "y": 144
+        },
+        {
+          "id": "f15-9",
+          "object": "path",
+          "x": 240,
+          "y": 144
+        },
+        {
+          "id": "f16-9",
+          "object": "grass",
+          "x": 256,
+          "y": 144
+        },
+        {
+          "id": "f17-9",
+          "object": "grass",
+          "x": 272,
+          "y": 144
+        },
+        {
+          "id": "f18-9",
+          "object": "grass",
+          "x": 288,
+          "y": 144
+        },
+        {
+          "id": "f19-9",
+          "object": "grass",
+          "x": 304,
+          "y": 144
+        },
+        {
+          "id": "f20-9",
+          "object": "grass",
+          "x": 320,
+          "y": 144
+        },
+        {
+          "id": "f21-9",
+          "object": "grass",
+          "x": 336,
+          "y": 144
+        },
+        {
+          "id": "f22-9",
+          "object": "grass",
+          "x": 352,
+          "y": 144
+        },
+        {
+          "id": "f23-9",
+          "object": "grass",
+          "x": 368,
+          "y": 144
+        },
+        {
+          "id": "f24-9",
+          "object": "grass",
+          "x": 384,
+          "y": 144
+        },
+        {
+          "id": "f25-9",
+          "object": "grass",
+          "x": 400,
+          "y": 144
+        },
+        {
+          "id": "f26-9",
+          "object": "grass",
+          "x": 416,
+          "y": 144
+        },
+        {
+          "id": "f27-9",
+          "object": "grass",
+          "x": 432,
+          "y": 144
+        },
+        {
+          "id": "f28-9",
+          "object": "grass",
+          "x": 448,
+          "y": 144
+        },
+        {
+          "id": "f29-9",
+          "object": "grass",
+          "x": 464,
+          "y": 144
+        },
+        {
+          "id": "f0-10",
+          "object": "path",
+          "x": 0,
+          "y": 160
+        },
+        {
+          "id": "f1-10",
+          "object": "path",
+          "x": 16,
+          "y": 160
+        },
+        {
+          "id": "f2-10",
+          "object": "path",
+          "x": 32,
+          "y": 160
+        },
+        {
+          "id": "f3-10",
+          "object": "path",
+          "x": 48,
+          "y": 160
+        },
+        {
+          "id": "f4-10",
+          "object": "path",
+          "x": 64,
+          "y": 160
+        },
+        {
+          "id": "f5-10",
+          "object": "path",
+          "x": 80,
+          "y": 160
+        },
+        {
+          "id": "f6-10",
+          "object": "path",
+          "x": 96,
+          "y": 160
+        },
+        {
+          "id": "f7-10",
+          "object": "path",
+          "x": 112,
+          "y": 160
+        },
+        {
+          "id": "f8-10",
+          "object": "path",
+          "x": 128,
+          "y": 160
+        },
+        {
+          "id": "f9-10",
+          "object": "path",
+          "x": 144,
+          "y": 160
+        },
+        {
+          "id": "f10-10",
+          "object": "path",
+          "x": 160,
+          "y": 160
+        },
+        {
+          "id": "f11-10",
+          "object": "path",
+          "x": 176,
+          "y": 160
+        },
+        {
+          "id": "f12-10",
+          "object": "path",
+          "x": 192,
+          "y": 160
+        },
+        {
+          "id": "f13-10",
+          "object": "path",
+          "x": 208,
+          "y": 160
+        },
+        {
+          "id": "f14-10",
+          "object": "path",
+          "x": 224,
+          "y": 160
+        },
+        {
+          "id": "f15-10",
+          "object": "path",
+          "x": 240,
+          "y": 160
+        },
+        {
+          "id": "f16-10",
+          "object": "path",
+          "x": 256,
+          "y": 160
+        },
+        {
+          "id": "f17-10",
+          "object": "path",
+          "x": 272,
+          "y": 160
+        },
+        {
+          "id": "f18-10",
+          "object": "path",
+          "x": 288,
+          "y": 160
+        },
+        {
+          "id": "f19-10",
+          "object": "path",
+          "x": 304,
+          "y": 160
+        },
+        {
+          "id": "f20-10",
+          "object": "path",
+          "x": 320,
+          "y": 160
+        },
+        {
+          "id": "f21-10",
+          "object": "path",
+          "x": 336,
+          "y": 160
+        },
+        {
+          "id": "f22-10",
+          "object": "path",
+          "x": 352,
+          "y": 160
+        },
+        {
+          "id": "f23-10",
+          "object": "path",
+          "x": 368,
+          "y": 160
+        },
+        {
+          "id": "f24-10",
+          "object": "path",
+          "x": 384,
+          "y": 160
+        },
+        {
+          "id": "f25-10",
+          "object": "path",
+          "x": 400,
+          "y": 160
+        },
+        {
+          "id": "f26-10",
+          "object": "path",
+          "x": 416,
+          "y": 160
+        },
+        {
+          "id": "f27-10",
+          "object": "path",
+          "x": 432,
+          "y": 160
+        },
+        {
+          "id": "f28-10",
+          "object": "path",
+          "x": 448,
+          "y": 160
+        },
+        {
+          "id": "f29-10",
+          "object": "path",
+          "x": 464,
+          "y": 160
+        },
+        {
+          "id": "f0-11",
+          "object": "grass",
+          "x": 0,
+          "y": 176
+        },
+        {
+          "id": "f1-11",
+          "object": "grass",
+          "x": 16,
+          "y": 176
+        },
+        {
+          "id": "f2-11",
+          "object": "grass",
+          "x": 32,
+          "y": 176
+        },
+        {
+          "id": "f3-11",
+          "object": "grass",
+          "x": 48,
+          "y": 176
+        },
+        {
+          "id": "f4-11",
+          "object": "grass",
+          "x": 64,
+          "y": 176
+        },
+        {
+          "id": "f5-11",
+          "object": "grass",
+          "x": 80,
+          "y": 176
+        },
+        {
+          "id": "f6-11",
+          "object": "grass",
+          "x": 96,
+          "y": 176
+        },
+        {
+          "id": "f7-11",
+          "object": "grass",
+          "x": 112,
+          "y": 176
+        },
+        {
+          "id": "f8-11",
+          "object": "grass",
+          "x": 128,
+          "y": 176
+        },
+        {
+          "id": "f9-11",
+          "object": "grass",
+          "x": 144,
+          "y": 176
+        },
+        {
+          "id": "f10-11",
+          "object": "grass",
+          "x": 160,
+          "y": 176
+        },
+        {
+          "id": "f11-11",
+          "object": "grass",
+          "x": 176,
+          "y": 176
+        },
+        {
+          "id": "f12-11",
+          "object": "grass",
+          "x": 192,
+          "y": 176
+        },
+        {
+          "id": "f13-11",
+          "object": "grass",
+          "x": 208,
+          "y": 176
+        },
+        {
+          "id": "f14-11",
+          "object": "grass",
+          "x": 224,
+          "y": 176
+        },
+        {
+          "id": "f15-11",
+          "object": "path",
+          "x": 240,
+          "y": 176
+        },
+        {
+          "id": "f16-11",
+          "object": "grass",
+          "x": 256,
+          "y": 176
+        },
+        {
+          "id": "f17-11",
+          "object": "grass",
+          "x": 272,
+          "y": 176
+        },
+        {
+          "id": "f18-11",
+          "object": "grass",
+          "x": 288,
+          "y": 176
+        },
+        {
+          "id": "f19-11",
+          "object": "grass",
+          "x": 304,
+          "y": 176
+        },
+        {
+          "id": "f20-11",
+          "object": "grass",
+          "x": 320,
+          "y": 176
+        },
+        {
+          "id": "f21-11",
+          "object": "grass",
+          "x": 336,
+          "y": 176
+        },
+        {
+          "id": "f22-11",
+          "object": "grass",
+          "x": 352,
+          "y": 176
+        },
+        {
+          "id": "f23-11",
+          "object": "grass",
+          "x": 368,
+          "y": 176
+        },
+        {
+          "id": "f24-11",
+          "object": "grass",
+          "x": 384,
+          "y": 176
+        },
+        {
+          "id": "f25-11",
+          "object": "grass",
+          "x": 400,
+          "y": 176
+        },
+        {
+          "id": "f26-11",
+          "object": "grass",
+          "x": 416,
+          "y": 176
+        },
+        {
+          "id": "f27-11",
+          "object": "grass",
+          "x": 432,
+          "y": 176
+        },
+        {
+          "id": "f28-11",
+          "object": "grass",
+          "x": 448,
+          "y": 176
+        },
+        {
+          "id": "f29-11",
+          "object": "grass",
+          "x": 464,
+          "y": 176
+        },
+        {
+          "id": "f0-12",
+          "object": "grass",
+          "x": 0,
+          "y": 192
+        },
+        {
+          "id": "f1-12",
+          "object": "grass",
+          "x": 16,
+          "y": 192
+        },
+        {
+          "id": "f2-12",
+          "object": "grass",
+          "x": 32,
+          "y": 192
+        },
+        {
+          "id": "f3-12",
+          "object": "grass",
+          "x": 48,
+          "y": 192
+        },
+        {
+          "id": "f4-12",
+          "object": "grass",
+          "x": 64,
+          "y": 192
+        },
+        {
+          "id": "f5-12",
+          "object": "grass",
+          "x": 80,
+          "y": 192
+        },
+        {
+          "id": "f6-12",
+          "object": "grass",
+          "x": 96,
+          "y": 192
+        },
+        {
+          "id": "f7-12",
+          "object": "grass",
+          "x": 112,
+          "y": 192
+        },
+        {
+          "id": "f8-12",
+          "object": "grass",
+          "x": 128,
+          "y": 192
+        },
+        {
+          "id": "f9-12",
+          "object": "grass",
+          "x": 144,
+          "y": 192
+        },
+        {
+          "id": "f10-12",
+          "object": "grass",
+          "x": 160,
+          "y": 192
+        },
+        {
+          "id": "f11-12",
+          "object": "grass",
+          "x": 176,
+          "y": 192
+        },
+        {
+          "id": "f12-12",
+          "object": "grass",
+          "x": 192,
+          "y": 192
+        },
+        {
+          "id": "f13-12",
+          "object": "grass",
+          "x": 208,
+          "y": 192
+        },
+        {
+          "id": "f14-12",
+          "object": "grass",
+          "x": 224,
+          "y": 192
+        },
+        {
+          "id": "f15-12",
+          "object": "path",
+          "x": 240,
+          "y": 192
+        },
+        {
+          "id": "f16-12",
+          "object": "grass",
+          "x": 256,
+          "y": 192
+        },
+        {
+          "id": "f17-12",
+          "object": "grass",
+          "x": 272,
+          "y": 192
+        },
+        {
+          "id": "f18-12",
+          "object": "grass",
+          "x": 288,
+          "y": 192
+        },
+        {
+          "id": "f19-12",
+          "object": "grass",
+          "x": 304,
+          "y": 192
+        },
+        {
+          "id": "f20-12",
+          "object": "grass",
+          "x": 320,
+          "y": 192
+        },
+        {
+          "id": "f21-12",
+          "object": "grass",
+          "x": 336,
+          "y": 192
+        },
+        {
+          "id": "f22-12",
+          "object": "grass",
+          "x": 352,
+          "y": 192
+        },
+        {
+          "id": "f23-12",
+          "object": "grass",
+          "x": 368,
+          "y": 192
+        },
+        {
+          "id": "f24-12",
+          "object": "grass",
+          "x": 384,
+          "y": 192
+        },
+        {
+          "id": "f25-12",
+          "object": "grass",
+          "x": 400,
+          "y": 192
+        },
+        {
+          "id": "f26-12",
+          "object": "grass",
+          "x": 416,
+          "y": 192
+        },
+        {
+          "id": "f27-12",
+          "object": "grass",
+          "x": 432,
+          "y": 192
+        },
+        {
+          "id": "f28-12",
+          "object": "grass",
+          "x": 448,
+          "y": 192
+        },
+        {
+          "id": "f29-12",
+          "object": "grass",
+          "x": 464,
+          "y": 192
+        },
+        {
+          "id": "f0-13",
+          "object": "grass",
+          "x": 0,
+          "y": 208
+        },
+        {
+          "id": "f1-13",
+          "object": "grass",
+          "x": 16,
+          "y": 208
+        },
+        {
+          "id": "f2-13",
+          "object": "grass",
+          "x": 32,
+          "y": 208
+        },
+        {
+          "id": "f3-13",
+          "object": "grass",
+          "x": 48,
+          "y": 208
+        },
+        {
+          "id": "f4-13",
+          "object": "grass",
+          "x": 64,
+          "y": 208
+        },
+        {
+          "id": "f5-13",
+          "object": "grass",
+          "x": 80,
+          "y": 208
+        },
+        {
+          "id": "f6-13",
+          "object": "grass",
+          "x": 96,
+          "y": 208
+        },
+        {
+          "id": "f7-13",
+          "object": "grass",
+          "x": 112,
+          "y": 208
+        },
+        {
+          "id": "f8-13",
+          "object": "grass",
+          "x": 128,
+          "y": 208
+        },
+        {
+          "id": "f9-13",
+          "object": "grass",
+          "x": 144,
+          "y": 208
+        },
+        {
+          "id": "f10-13",
+          "object": "grass",
+          "x": 160,
+          "y": 208
+        },
+        {
+          "id": "f11-13",
+          "object": "grass",
+          "x": 176,
+          "y": 208
+        },
+        {
+          "id": "f12-13",
+          "object": "grass",
+          "x": 192,
+          "y": 208
+        },
+        {
+          "id": "f13-13",
+          "object": "grass",
+          "x": 208,
+          "y": 208
+        },
+        {
+          "id": "f14-13",
+          "object": "grass",
+          "x": 224,
+          "y": 208
+        },
+        {
+          "id": "f15-13",
+          "object": "path",
+          "x": 240,
+          "y": 208
+        },
+        {
+          "id": "f16-13",
+          "object": "grass",
+          "x": 256,
+          "y": 208
+        },
+        {
+          "id": "f17-13",
+          "object": "grass",
+          "x": 272,
+          "y": 208
+        },
+        {
+          "id": "f18-13",
+          "object": "grass",
+          "x": 288,
+          "y": 208
+        },
+        {
+          "id": "f19-13",
+          "object": "grass",
+          "x": 304,
+          "y": 208
+        },
+        {
+          "id": "f20-13",
+          "object": "grass",
+          "x": 320,
+          "y": 208
+        },
+        {
+          "id": "f21-13",
+          "object": "grass",
+          "x": 336,
+          "y": 208
+        },
+        {
+          "id": "f22-13",
+          "object": "grass",
+          "x": 352,
+          "y": 208
+        },
+        {
+          "id": "f23-13",
+          "object": "grass",
+          "x": 368,
+          "y": 208
+        },
+        {
+          "id": "f24-13",
+          "object": "grass",
+          "x": 384,
+          "y": 208
+        },
+        {
+          "id": "f25-13",
+          "object": "grass",
+          "x": 400,
+          "y": 208
+        },
+        {
+          "id": "f26-13",
+          "object": "grass",
+          "x": 416,
+          "y": 208
+        },
+        {
+          "id": "f27-13",
+          "object": "grass",
+          "x": 432,
+          "y": 208
+        },
+        {
+          "id": "f28-13",
+          "object": "grass",
+          "x": 448,
+          "y": 208
+        },
+        {
+          "id": "f29-13",
+          "object": "grass",
+          "x": 464,
+          "y": 208
+        },
+        {
+          "id": "f0-14",
+          "object": "grass",
+          "x": 0,
+          "y": 224
+        },
+        {
+          "id": "f1-14",
+          "object": "grass",
+          "x": 16,
+          "y": 224
+        },
+        {
+          "id": "f2-14",
+          "object": "grass",
+          "x": 32,
+          "y": 224
+        },
+        {
+          "id": "f3-14",
+          "object": "grass",
+          "x": 48,
+          "y": 224
+        },
+        {
+          "id": "f4-14",
+          "object": "grass",
+          "x": 64,
+          "y": 224
+        },
+        {
+          "id": "f5-14",
+          "object": "grass",
+          "x": 80,
+          "y": 224
+        },
+        {
+          "id": "f6-14",
+          "object": "grass",
+          "x": 96,
+          "y": 224
+        },
+        {
+          "id": "f7-14",
+          "object": "grass",
+          "x": 112,
+          "y": 224
+        },
+        {
+          "id": "f8-14",
+          "object": "grass",
+          "x": 128,
+          "y": 224
+        },
+        {
+          "id": "f9-14",
+          "object": "grass",
+          "x": 144,
+          "y": 224
+        },
+        {
+          "id": "f10-14",
+          "object": "grass",
+          "x": 160,
+          "y": 224
+        },
+        {
+          "id": "f11-14",
+          "object": "grass",
+          "x": 176,
+          "y": 224
+        },
+        {
+          "id": "f12-14",
+          "object": "grass",
+          "x": 192,
+          "y": 224
+        },
+        {
+          "id": "f13-14",
+          "object": "grass",
+          "x": 208,
+          "y": 224
+        },
+        {
+          "id": "f14-14",
+          "object": "grass",
+          "x": 224,
+          "y": 224
+        },
+        {
+          "id": "f15-14",
+          "object": "path",
+          "x": 240,
+          "y": 224
+        },
+        {
+          "id": "f16-14",
+          "object": "grass",
+          "x": 256,
+          "y": 224
+        },
+        {
+          "id": "f17-14",
+          "object": "grass",
+          "x": 272,
+          "y": 224
+        },
+        {
+          "id": "f18-14",
+          "object": "grass",
+          "x": 288,
+          "y": 224
+        },
+        {
+          "id": "f19-14",
+          "object": "grass",
+          "x": 304,
+          "y": 224
+        },
+        {
+          "id": "f20-14",
+          "object": "grass",
+          "x": 320,
+          "y": 224
+        },
+        {
+          "id": "f21-14",
+          "object": "grass",
+          "x": 336,
+          "y": 224
+        },
+        {
+          "id": "f22-14",
+          "object": "grass",
+          "x": 352,
+          "y": 224
+        },
+        {
+          "id": "f23-14",
+          "object": "grass",
+          "x": 368,
+          "y": 224
+        },
+        {
+          "id": "f24-14",
+          "object": "grass",
+          "x": 384,
+          "y": 224
+        },
+        {
+          "id": "f25-14",
+          "object": "grass",
+          "x": 400,
+          "y": 224
+        },
+        {
+          "id": "f26-14",
+          "object": "grass",
+          "x": 416,
+          "y": 224
+        },
+        {
+          "id": "f27-14",
+          "object": "grass",
+          "x": 432,
+          "y": 224
+        },
+        {
+          "id": "f28-14",
+          "object": "grass",
+          "x": 448,
+          "y": 224
+        },
+        {
+          "id": "f29-14",
+          "object": "grass",
+          "x": 464,
+          "y": 224
+        },
+        {
+          "id": "f0-15",
+          "object": "grass",
+          "x": 0,
+          "y": 240
+        },
+        {
+          "id": "f1-15",
+          "object": "grass",
+          "x": 16,
+          "y": 240
+        },
+        {
+          "id": "f2-15",
+          "object": "grass",
+          "x": 32,
+          "y": 240
+        },
+        {
+          "id": "f3-15",
+          "object": "grass",
+          "x": 48,
+          "y": 240
+        },
+        {
+          "id": "f4-15",
+          "object": "grass",
+          "x": 64,
+          "y": 240
+        },
+        {
+          "id": "f5-15",
+          "object": "grass",
+          "x": 80,
+          "y": 240
+        },
+        {
+          "id": "f6-15",
+          "object": "grass",
+          "x": 96,
+          "y": 240
+        },
+        {
+          "id": "f7-15",
+          "object": "grass",
+          "x": 112,
+          "y": 240
+        },
+        {
+          "id": "f8-15",
+          "object": "grass",
+          "x": 128,
+          "y": 240
+        },
+        {
+          "id": "f9-15",
+          "object": "grass",
+          "x": 144,
+          "y": 240
+        },
+        {
+          "id": "f10-15",
+          "object": "grass",
+          "x": 160,
+          "y": 240
+        },
+        {
+          "id": "f11-15",
+          "object": "grass",
+          "x": 176,
+          "y": 240
+        },
+        {
+          "id": "f12-15",
+          "object": "grass",
+          "x": 192,
+          "y": 240
+        },
+        {
+          "id": "f13-15",
+          "object": "grass",
+          "x": 208,
+          "y": 240
+        },
+        {
+          "id": "f14-15",
+          "object": "grass",
+          "x": 224,
+          "y": 240
+        },
+        {
+          "id": "f15-15",
+          "object": "path",
+          "x": 240,
+          "y": 240
+        },
+        {
+          "id": "f16-15",
+          "object": "grass",
+          "x": 256,
+          "y": 240
+        },
+        {
+          "id": "f17-15",
+          "object": "grass",
+          "x": 272,
+          "y": 240
+        },
+        {
+          "id": "f18-15",
+          "object": "grass",
+          "x": 288,
+          "y": 240
+        },
+        {
+          "id": "f19-15",
+          "object": "grass",
+          "x": 304,
+          "y": 240
+        },
+        {
+          "id": "f20-15",
+          "object": "grass",
+          "x": 320,
+          "y": 240
+        },
+        {
+          "id": "f21-15",
+          "object": "grass",
+          "x": 336,
+          "y": 240
+        },
+        {
+          "id": "f22-15",
+          "object": "grass",
+          "x": 352,
+          "y": 240
+        },
+        {
+          "id": "f23-15",
+          "object": "grass",
+          "x": 368,
+          "y": 240
+        },
+        {
+          "id": "f24-15",
+          "object": "grass",
+          "x": 384,
+          "y": 240
+        },
+        {
+          "id": "f25-15",
+          "object": "grass",
+          "x": 400,
+          "y": 240
+        },
+        {
+          "id": "f26-15",
+          "object": "grass",
+          "x": 416,
+          "y": 240
+        },
+        {
+          "id": "f27-15",
+          "object": "grass",
+          "x": 432,
+          "y": 240
+        },
+        {
+          "id": "f28-15",
+          "object": "grass",
+          "x": 448,
+          "y": 240
+        },
+        {
+          "id": "f29-15",
+          "object": "grass",
+          "x": 464,
+          "y": 240
+        },
+        {
+          "id": "f0-16",
+          "object": "grass",
+          "x": 0,
+          "y": 256
+        },
+        {
+          "id": "f1-16",
+          "object": "grass",
+          "x": 16,
+          "y": 256
+        },
+        {
+          "id": "f2-16",
+          "object": "grass",
+          "x": 32,
+          "y": 256
+        },
+        {
+          "id": "f3-16",
+          "object": "grass",
+          "x": 48,
+          "y": 256
+        },
+        {
+          "id": "f4-16",
+          "object": "grass",
+          "x": 64,
+          "y": 256
+        },
+        {
+          "id": "f5-16",
+          "object": "grass",
+          "x": 80,
+          "y": 256
+        },
+        {
+          "id": "f6-16",
+          "object": "grass",
+          "x": 96,
+          "y": 256
+        },
+        {
+          "id": "f7-16",
+          "object": "grass",
+          "x": 112,
+          "y": 256
+        },
+        {
+          "id": "f8-16",
+          "object": "grass",
+          "x": 128,
+          "y": 256
+        },
+        {
+          "id": "f9-16",
+          "object": "grass",
+          "x": 144,
+          "y": 256
+        },
+        {
+          "id": "f10-16",
+          "object": "grass",
+          "x": 160,
+          "y": 256
+        },
+        {
+          "id": "f11-16",
+          "object": "grass",
+          "x": 176,
+          "y": 256
+        },
+        {
+          "id": "f12-16",
+          "object": "grass",
+          "x": 192,
+          "y": 256
+        },
+        {
+          "id": "f13-16",
+          "object": "grass",
+          "x": 208,
+          "y": 256
+        },
+        {
+          "id": "f14-16",
+          "object": "grass",
+          "x": 224,
+          "y": 256
+        },
+        {
+          "id": "f15-16",
+          "object": "path",
+          "x": 240,
+          "y": 256
+        },
+        {
+          "id": "f16-16",
+          "object": "grass",
+          "x": 256,
+          "y": 256
+        },
+        {
+          "id": "f17-16",
+          "object": "grass",
+          "x": 272,
+          "y": 256
+        },
+        {
+          "id": "f18-16",
+          "object": "grass",
+          "x": 288,
+          "y": 256
+        },
+        {
+          "id": "f19-16",
+          "object": "grass",
+          "x": 304,
+          "y": 256
+        },
+        {
+          "id": "f20-16",
+          "object": "grass",
+          "x": 320,
+          "y": 256
+        },
+        {
+          "id": "f21-16",
+          "object": "grass",
+          "x": 336,
+          "y": 256
+        },
+        {
+          "id": "f22-16",
+          "object": "grass",
+          "x": 352,
+          "y": 256
+        },
+        {
+          "id": "f23-16",
+          "object": "grass",
+          "x": 368,
+          "y": 256
+        },
+        {
+          "id": "f24-16",
+          "object": "grass",
+          "x": 384,
+          "y": 256
+        },
+        {
+          "id": "f25-16",
+          "object": "grass",
+          "x": 400,
+          "y": 256
+        },
+        {
+          "id": "f26-16",
+          "object": "grass",
+          "x": 416,
+          "y": 256
+        },
+        {
+          "id": "f27-16",
+          "object": "grass",
+          "x": 432,
+          "y": 256
+        },
+        {
+          "id": "f28-16",
+          "object": "grass",
+          "x": 448,
+          "y": 256
+        },
+        {
+          "id": "f29-16",
+          "object": "grass",
+          "x": 464,
+          "y": 256
+        },
+        {
+          "id": "f0-17",
+          "object": "grass",
+          "x": 0,
+          "y": 272
+        },
+        {
+          "id": "f1-17",
+          "object": "grass",
+          "x": 16,
+          "y": 272
+        },
+        {
+          "id": "f2-17",
+          "object": "grass",
+          "x": 32,
+          "y": 272
+        },
+        {
+          "id": "f3-17",
+          "object": "grass",
+          "x": 48,
+          "y": 272
+        },
+        {
+          "id": "f4-17",
+          "object": "grass",
+          "x": 64,
+          "y": 272
+        },
+        {
+          "id": "f5-17",
+          "object": "grass",
+          "x": 80,
+          "y": 272
+        },
+        {
+          "id": "f6-17",
+          "object": "grass",
+          "x": 96,
+          "y": 272
+        },
+        {
+          "id": "f7-17",
+          "object": "grass",
+          "x": 112,
+          "y": 272
+        },
+        {
+          "id": "f8-17",
+          "object": "grass",
+          "x": 128,
+          "y": 272
+        },
+        {
+          "id": "f9-17",
+          "object": "grass",
+          "x": 144,
+          "y": 272
+        },
+        {
+          "id": "f10-17",
+          "object": "grass",
+          "x": 160,
+          "y": 272
+        },
+        {
+          "id": "f11-17",
+          "object": "grass",
+          "x": 176,
+          "y": 272
+        },
+        {
+          "id": "f12-17",
+          "object": "grass",
+          "x": 192,
+          "y": 272
+        },
+        {
+          "id": "f13-17",
+          "object": "grass",
+          "x": 208,
+          "y": 272
+        },
+        {
+          "id": "f14-17",
+          "object": "grass",
+          "x": 224,
+          "y": 272
+        },
+        {
+          "id": "f15-17",
+          "object": "path",
+          "x": 240,
+          "y": 272
+        },
+        {
+          "id": "f16-17",
+          "object": "grass",
+          "x": 256,
+          "y": 272
+        },
+        {
+          "id": "f17-17",
+          "object": "grass",
+          "x": 272,
+          "y": 272
+        },
+        {
+          "id": "f18-17",
+          "object": "grass",
+          "x": 288,
+          "y": 272
+        },
+        {
+          "id": "f19-17",
+          "object": "grass",
+          "x": 304,
+          "y": 272
+        },
+        {
+          "id": "f20-17",
+          "object": "grass",
+          "x": 320,
+          "y": 272
+        },
+        {
+          "id": "f21-17",
+          "object": "grass",
+          "x": 336,
+          "y": 272
+        },
+        {
+          "id": "f22-17",
+          "object": "grass",
+          "x": 352,
+          "y": 272
+        },
+        {
+          "id": "f23-17",
+          "object": "grass",
+          "x": 368,
+          "y": 272
+        },
+        {
+          "id": "f24-17",
+          "object": "grass",
+          "x": 384,
+          "y": 272
+        },
+        {
+          "id": "f25-17",
+          "object": "grass",
+          "x": 400,
+          "y": 272
+        },
+        {
+          "id": "f26-17",
+          "object": "grass",
+          "x": 416,
+          "y": 272
+        },
+        {
+          "id": "f27-17",
+          "object": "grass",
+          "x": 432,
+          "y": 272
+        },
+        {
+          "id": "f28-17",
+          "object": "grass",
+          "x": 448,
+          "y": 272
+        },
+        {
+          "id": "f29-17",
+          "object": "grass",
+          "x": 464,
+          "y": 272
+        },
+        {
+          "id": "f0-18",
+          "object": "grass",
+          "x": 0,
+          "y": 288
+        },
+        {
+          "id": "f1-18",
+          "object": "grass",
+          "x": 16,
+          "y": 288
+        },
+        {
+          "id": "f2-18",
+          "object": "grass",
+          "x": 32,
+          "y": 288
+        },
+        {
+          "id": "f3-18",
+          "object": "grass",
+          "x": 48,
+          "y": 288
+        },
+        {
+          "id": "f4-18",
+          "object": "grass",
+          "x": 64,
+          "y": 288
+        },
+        {
+          "id": "f5-18",
+          "object": "grass",
+          "x": 80,
+          "y": 288
+        },
+        {
+          "id": "f6-18",
+          "object": "grass",
+          "x": 96,
+          "y": 288
+        },
+        {
+          "id": "f7-18",
+          "object": "grass",
+          "x": 112,
+          "y": 288
+        },
+        {
+          "id": "f8-18",
+          "object": "grass",
+          "x": 128,
+          "y": 288
+        },
+        {
+          "id": "f9-18",
+          "object": "grass",
+          "x": 144,
+          "y": 288
+        },
+        {
+          "id": "f10-18",
+          "object": "grass",
+          "x": 160,
+          "y": 288
+        },
+        {
+          "id": "f11-18",
+          "object": "grass",
+          "x": 176,
+          "y": 288
+        },
+        {
+          "id": "f12-18",
+          "object": "grass",
+          "x": 192,
+          "y": 288
+        },
+        {
+          "id": "f13-18",
+          "object": "grass",
+          "x": 208,
+          "y": 288
+        },
+        {
+          "id": "f14-18",
+          "object": "grass",
+          "x": 224,
+          "y": 288
+        },
+        {
+          "id": "f15-18",
+          "object": "path",
+          "x": 240,
+          "y": 288
+        },
+        {
+          "id": "f16-18",
+          "object": "grass",
+          "x": 256,
+          "y": 288
+        },
+        {
+          "id": "f17-18",
+          "object": "grass",
+          "x": 272,
+          "y": 288
+        },
+        {
+          "id": "f18-18",
+          "object": "grass",
+          "x": 288,
+          "y": 288
+        },
+        {
+          "id": "f19-18",
+          "object": "grass",
+          "x": 304,
+          "y": 288
+        },
+        {
+          "id": "f20-18",
+          "object": "grass",
+          "x": 320,
+          "y": 288
+        },
+        {
+          "id": "f21-18",
+          "object": "grass",
+          "x": 336,
+          "y": 288
+        },
+        {
+          "id": "f22-18",
+          "object": "grass",
+          "x": 352,
+          "y": 288
+        },
+        {
+          "id": "f23-18",
+          "object": "grass",
+          "x": 368,
+          "y": 288
+        },
+        {
+          "id": "f24-18",
+          "object": "grass",
+          "x": 384,
+          "y": 288
+        },
+        {
+          "id": "f25-18",
+          "object": "grass",
+          "x": 400,
+          "y": 288
+        },
+        {
+          "id": "f26-18",
+          "object": "grass",
+          "x": 416,
+          "y": 288
+        },
+        {
+          "id": "f27-18",
+          "object": "grass",
+          "x": 432,
+          "y": 288
+        },
+        {
+          "id": "f28-18",
+          "object": "grass",
+          "x": 448,
+          "y": 288
+        },
+        {
+          "id": "f29-18",
+          "object": "grass",
+          "x": 464,
+          "y": 288
+        },
+        {
+          "id": "f0-19",
+          "object": "grass",
+          "x": 0,
+          "y": 304
+        },
+        {
+          "id": "f1-19",
+          "object": "grass",
+          "x": 16,
+          "y": 304
+        },
+        {
+          "id": "f2-19",
+          "object": "grass",
+          "x": 32,
+          "y": 304
+        },
+        {
+          "id": "f3-19",
+          "object": "grass",
+          "x": 48,
+          "y": 304
+        },
+        {
+          "id": "f4-19",
+          "object": "grass",
+          "x": 64,
+          "y": 304
+        },
+        {
+          "id": "f5-19",
+          "object": "grass",
+          "x": 80,
+          "y": 304
+        },
+        {
+          "id": "f6-19",
+          "object": "grass",
+          "x": 96,
+          "y": 304
+        },
+        {
+          "id": "f7-19",
+          "object": "grass",
+          "x": 112,
+          "y": 304
+        },
+        {
+          "id": "f8-19",
+          "object": "grass",
+          "x": 128,
+          "y": 304
+        },
+        {
+          "id": "f9-19",
+          "object": "grass",
+          "x": 144,
+          "y": 304
+        },
+        {
+          "id": "f10-19",
+          "object": "grass",
+          "x": 160,
+          "y": 304
+        },
+        {
+          "id": "f11-19",
+          "object": "grass",
+          "x": 176,
+          "y": 304
+        },
+        {
+          "id": "f12-19",
+          "object": "grass",
+          "x": 192,
+          "y": 304
+        },
+        {
+          "id": "f13-19",
+          "object": "grass",
+          "x": 208,
+          "y": 304
+        },
+        {
+          "id": "f14-19",
+          "object": "grass",
+          "x": 224,
+          "y": 304
+        },
+        {
+          "id": "f15-19",
+          "object": "path",
+          "x": 240,
+          "y": 304
+        },
+        {
+          "id": "f16-19",
+          "object": "grass",
+          "x": 256,
+          "y": 304
+        },
+        {
+          "id": "f17-19",
+          "object": "grass",
+          "x": 272,
+          "y": 304
+        },
+        {
+          "id": "f18-19",
+          "object": "grass",
+          "x": 288,
+          "y": 304
+        },
+        {
+          "id": "f19-19",
+          "object": "grass",
+          "x": 304,
+          "y": 304
+        },
+        {
+          "id": "f20-19",
+          "object": "grass",
+          "x": 320,
+          "y": 304
+        },
+        {
+          "id": "f21-19",
+          "object": "grass",
+          "x": 336,
+          "y": 304
+        },
+        {
+          "id": "f22-19",
+          "object": "grass",
+          "x": 352,
+          "y": 304
+        },
+        {
+          "id": "f23-19",
+          "object": "grass",
+          "x": 368,
+          "y": 304
+        },
+        {
+          "id": "f24-19",
+          "object": "grass",
+          "x": 384,
+          "y": 304
+        },
+        {
+          "id": "f25-19",
+          "object": "grass",
+          "x": 400,
+          "y": 304
+        },
+        {
+          "id": "f26-19",
+          "object": "grass",
+          "x": 416,
+          "y": 304
+        },
+        {
+          "id": "f27-19",
+          "object": "grass",
+          "x": 432,
+          "y": 304
+        },
+        {
+          "id": "f28-19",
+          "object": "grass",
+          "x": 448,
+          "y": 304
+        },
+        {
+          "id": "f29-19",
+          "object": "grass",
+          "x": 464,
+          "y": 304
+        }
+      ],
+      "name": "Ground",
+      "parallaxX": 1,
+      "parallaxY": 1,
+      "visible": true
+    },
+    {
+      "id": "walls",
+      "instances": [
+        {
+          "id": "w0-0",
+          "object": "wall",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "w1-0",
+          "object": "wall",
+          "x": 16,
+          "y": 0
+        },
+        {
+          "id": "w2-0",
+          "object": "wall",
+          "x": 32,
+          "y": 0
+        },
+        {
+          "id": "w3-0",
+          "object": "wall",
+          "x": 48,
+          "y": 0
+        },
+        {
+          "id": "w4-0",
+          "object": "wall",
+          "x": 64,
+          "y": 0
+        },
+        {
+          "id": "w5-0",
+          "object": "wall",
+          "x": 80,
+          "y": 0
+        },
+        {
+          "id": "w6-0",
+          "object": "wall",
+          "x": 96,
+          "y": 0
+        },
+        {
+          "id": "w7-0",
+          "object": "wall",
+          "x": 112,
+          "y": 0
+        },
+        {
+          "id": "w8-0",
+          "object": "wall",
+          "x": 128,
+          "y": 0
+        },
+        {
+          "id": "w9-0",
+          "object": "wall",
+          "x": 144,
+          "y": 0
+        },
+        {
+          "id": "w10-0",
+          "object": "wall",
+          "x": 160,
+          "y": 0
+        },
+        {
+          "id": "w11-0",
+          "object": "wall",
+          "x": 176,
+          "y": 0
+        },
+        {
+          "id": "w12-0",
+          "object": "wall",
+          "x": 192,
+          "y": 0
+        },
+        {
+          "id": "w13-0",
+          "object": "wall",
+          "x": 208,
+          "y": 0
+        },
+        {
+          "id": "w14-0",
+          "object": "wall",
+          "x": 224,
+          "y": 0
+        },
+        {
+          "id": "w15-0",
+          "object": "wall",
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "w16-0",
+          "object": "wall",
+          "x": 256,
+          "y": 0
+        },
+        {
+          "id": "w17-0",
+          "object": "wall",
+          "x": 272,
+          "y": 0
+        },
+        {
+          "id": "w18-0",
+          "object": "wall",
+          "x": 288,
+          "y": 0
+        },
+        {
+          "id": "w19-0",
+          "object": "wall",
+          "x": 304,
+          "y": 0
+        },
+        {
+          "id": "w20-0",
+          "object": "wall",
+          "x": 320,
+          "y": 0
+        },
+        {
+          "id": "w21-0",
+          "object": "wall",
+          "x": 336,
+          "y": 0
+        },
+        {
+          "id": "w22-0",
+          "object": "wall",
+          "x": 352,
+          "y": 0
+        },
+        {
+          "id": "w23-0",
+          "object": "wall",
+          "x": 368,
+          "y": 0
+        },
+        {
+          "id": "w24-0",
+          "object": "wall",
+          "x": 384,
+          "y": 0
+        },
+        {
+          "id": "w25-0",
+          "object": "wall",
+          "x": 400,
+          "y": 0
+        },
+        {
+          "id": "w26-0",
+          "object": "wall",
+          "x": 416,
+          "y": 0
+        },
+        {
+          "id": "w27-0",
+          "object": "wall",
+          "x": 432,
+          "y": 0
+        },
+        {
+          "id": "w28-0",
+          "object": "wall",
+          "x": 448,
+          "y": 0
+        },
+        {
+          "id": "w29-0",
+          "object": "wall",
+          "x": 464,
+          "y": 0
+        },
+        {
+          "id": "w0-1",
+          "object": "wall",
+          "x": 0,
+          "y": 16
+        },
+        {
+          "id": "w29-1",
+          "object": "wall",
+          "x": 464,
+          "y": 16
+        },
+        {
+          "id": "w0-2",
+          "object": "wall",
+          "x": 0,
+          "y": 32
+        },
+        {
+          "id": "w29-2",
+          "object": "wall",
+          "x": 464,
+          "y": 32
+        },
+        {
+          "id": "w0-3",
+          "object": "wall",
+          "x": 0,
+          "y": 48
+        },
+        {
+          "id": "w29-3",
+          "object": "wall",
+          "x": 464,
+          "y": 48
+        },
+        {
+          "id": "w0-4",
+          "object": "wall",
+          "x": 0,
+          "y": 64
+        },
+        {
+          "id": "w29-4",
+          "object": "wall",
+          "x": 464,
+          "y": 64
+        },
+        {
+          "id": "w0-5",
+          "object": "wall",
+          "x": 0,
+          "y": 80
+        },
+        {
+          "id": "w19-5",
+          "object": "wall",
+          "x": 304,
+          "y": 80
+        },
+        {
+          "id": "w20-5",
+          "object": "wall",
+          "x": 320,
+          "y": 80
+        },
+        {
+          "id": "w21-5",
+          "object": "wall",
+          "x": 336,
+          "y": 80
+        },
+        {
+          "id": "w22-5",
+          "object": "wall",
+          "x": 352,
+          "y": 80
+        },
+        {
+          "id": "w23-5",
+          "object": "wall",
+          "x": 368,
+          "y": 80
+        },
+        {
+          "id": "w24-5",
+          "object": "wall",
+          "x": 384,
+          "y": 80
+        },
+        {
+          "id": "w25-5",
+          "object": "wall",
+          "x": 400,
+          "y": 80
+        },
+        {
+          "id": "w29-5",
+          "object": "wall",
+          "x": 464,
+          "y": 80
+        },
+        {
+          "id": "w0-6",
+          "object": "wall",
+          "x": 0,
+          "y": 96
+        },
+        {
+          "id": "w5-6",
+          "object": "wall",
+          "x": 80,
+          "y": 96
+        },
+        {
+          "id": "w6-6",
+          "object": "wall",
+          "x": 96,
+          "y": 96
+        },
+        {
+          "id": "w7-6",
+          "object": "wall",
+          "x": 112,
+          "y": 96
+        },
+        {
+          "id": "w9-6",
+          "object": "wall",
+          "x": 144,
+          "y": 96
+        },
+        {
+          "id": "w10-6",
+          "object": "wall",
+          "x": 160,
+          "y": 96
+        },
+        {
+          "id": "w11-6",
+          "object": "wall",
+          "x": 176,
+          "y": 96
+        },
+        {
+          "id": "w29-6",
+          "object": "wall",
+          "x": 464,
+          "y": 96
+        },
+        {
+          "id": "w0-7",
+          "object": "wall",
+          "x": 0,
+          "y": 112
+        },
+        {
+          "id": "w5-7",
+          "object": "wall",
+          "x": 80,
+          "y": 112
+        },
+        {
+          "id": "w11-7",
+          "object": "wall",
+          "x": 176,
+          "y": 112
+        },
+        {
+          "id": "w29-7",
+          "object": "wall",
+          "x": 464,
+          "y": 112
+        },
+        {
+          "id": "w0-8",
+          "object": "wall",
+          "x": 0,
+          "y": 128
+        },
+        {
+          "id": "w5-8",
+          "object": "wall",
+          "x": 80,
+          "y": 128
+        },
+        {
+          "id": "w11-8",
+          "object": "wall",
+          "x": 176,
+          "y": 128
+        },
+        {
+          "id": "w29-8",
+          "object": "wall",
+          "x": 464,
+          "y": 128
+        },
+        {
+          "id": "w0-9",
+          "object": "wall",
+          "x": 0,
+          "y": 144
+        },
+        {
+          "id": "w5-9",
+          "object": "wall",
+          "x": 80,
+          "y": 144
+        },
+        {
+          "id": "w11-9",
+          "object": "wall",
+          "x": 176,
+          "y": 144
+        },
+        {
+          "id": "w29-9",
+          "object": "wall",
+          "x": 464,
+          "y": 144
+        },
+        {
+          "id": "w0-10",
+          "object": "wall",
+          "x": 0,
+          "y": 160
+        },
+        {
+          "id": "w29-10",
+          "object": "wall",
+          "x": 464,
+          "y": 160
+        },
+        {
+          "id": "w0-11",
+          "object": "wall",
+          "x": 0,
+          "y": 176
+        },
+        {
+          "id": "w5-11",
+          "object": "wall",
+          "x": 80,
+          "y": 176
+        },
+        {
+          "id": "w11-11",
+          "object": "wall",
+          "x": 176,
+          "y": 176
+        },
+        {
+          "id": "w29-11",
+          "object": "wall",
+          "x": 464,
+          "y": 176
+        },
+        {
+          "id": "w0-12",
+          "object": "wall",
+          "x": 0,
+          "y": 192
+        },
+        {
+          "id": "w5-12",
+          "object": "wall",
+          "x": 80,
+          "y": 192
+        },
+        {
+          "id": "w11-12",
+          "object": "wall",
+          "x": 176,
+          "y": 192
+        },
+        {
+          "id": "w29-12",
+          "object": "wall",
+          "x": 464,
+          "y": 192
+        },
+        {
+          "id": "w0-13",
+          "object": "wall",
+          "x": 0,
+          "y": 208
+        },
+        {
+          "id": "w5-13",
+          "object": "wall",
+          "x": 80,
+          "y": 208
+        },
+        {
+          "id": "w11-13",
+          "object": "wall",
+          "x": 176,
+          "y": 208
+        },
+        {
+          "id": "w22-13",
+          "object": "wall",
+          "x": 352,
+          "y": 208
+        },
+        {
+          "id": "w29-13",
+          "object": "wall",
+          "x": 464,
+          "y": 208
+        },
+        {
+          "id": "w0-14",
+          "object": "wall",
+          "x": 0,
+          "y": 224
+        },
+        {
+          "id": "w5-14",
+          "object": "wall",
+          "x": 80,
+          "y": 224
+        },
+        {
+          "id": "w6-14",
+          "object": "wall",
+          "x": 96,
+          "y": 224
+        },
+        {
+          "id": "w7-14",
+          "object": "wall",
+          "x": 112,
+          "y": 224
+        },
+        {
+          "id": "w9-14",
+          "object": "wall",
+          "x": 144,
+          "y": 224
+        },
+        {
+          "id": "w10-14",
+          "object": "wall",
+          "x": 160,
+          "y": 224
+        },
+        {
+          "id": "w11-14",
+          "object": "wall",
+          "x": 176,
+          "y": 224
+        },
+        {
+          "id": "w22-14",
+          "object": "wall",
+          "x": 352,
+          "y": 224
+        },
+        {
+          "id": "w29-14",
+          "object": "wall",
+          "x": 464,
+          "y": 224
+        },
+        {
+          "id": "w0-15",
+          "object": "wall",
+          "x": 0,
+          "y": 240
+        },
+        {
+          "id": "w19-15",
+          "object": "wall",
+          "x": 304,
+          "y": 240
+        },
+        {
+          "id": "w20-15",
+          "object": "wall",
+          "x": 320,
+          "y": 240
+        },
+        {
+          "id": "w21-15",
+          "object": "wall",
+          "x": 336,
+          "y": 240
+        },
+        {
+          "id": "w22-15",
+          "object": "wall",
+          "x": 352,
+          "y": 240
+        },
+        {
+          "id": "w29-15",
+          "object": "wall",
+          "x": 464,
+          "y": 240
+        },
+        {
+          "id": "w0-16",
+          "object": "wall",
+          "x": 0,
+          "y": 256
+        },
+        {
+          "id": "w22-16",
+          "object": "wall",
+          "x": 352,
+          "y": 256
+        },
+        {
+          "id": "w29-16",
+          "object": "wall",
+          "x": 464,
+          "y": 256
+        },
+        {
+          "id": "w0-17",
+          "object": "wall",
+          "x": 0,
+          "y": 272
+        },
+        {
+          "id": "w22-17",
+          "object": "wall",
+          "x": 352,
+          "y": 272
+        },
+        {
+          "id": "w29-17",
+          "object": "wall",
+          "x": 464,
+          "y": 272
+        },
+        {
+          "id": "w0-18",
+          "object": "wall",
+          "x": 0,
+          "y": 288
+        },
+        {
+          "id": "w29-18",
+          "object": "wall",
+          "x": 464,
+          "y": 288
+        },
+        {
+          "id": "w0-19",
+          "object": "wall",
+          "x": 0,
+          "y": 304
+        },
+        {
+          "id": "w1-19",
+          "object": "wall",
+          "x": 16,
+          "y": 304
+        },
+        {
+          "id": "w2-19",
+          "object": "wall",
+          "x": 32,
+          "y": 304
+        },
+        {
+          "id": "w3-19",
+          "object": "wall",
+          "x": 48,
+          "y": 304
+        },
+        {
+          "id": "w4-19",
+          "object": "wall",
+          "x": 64,
+          "y": 304
+        },
+        {
+          "id": "w5-19",
+          "object": "wall",
+          "x": 80,
+          "y": 304
+        },
+        {
+          "id": "w6-19",
+          "object": "wall",
+          "x": 96,
+          "y": 304
+        },
+        {
+          "id": "w7-19",
+          "object": "wall",
+          "x": 112,
+          "y": 304
+        },
+        {
+          "id": "w8-19",
+          "object": "wall",
+          "x": 128,
+          "y": 304
+        },
+        {
+          "id": "w9-19",
+          "object": "wall",
+          "x": 144,
+          "y": 304
+        },
+        {
+          "id": "w10-19",
+          "object": "wall",
+          "x": 160,
+          "y": 304
+        },
+        {
+          "id": "w11-19",
+          "object": "wall",
+          "x": 176,
+          "y": 304
+        },
+        {
+          "id": "w12-19",
+          "object": "wall",
+          "x": 192,
+          "y": 304
+        },
+        {
+          "id": "w13-19",
+          "object": "wall",
+          "x": 208,
+          "y": 304
+        },
+        {
+          "id": "w14-19",
+          "object": "wall",
+          "x": 224,
+          "y": 304
+        },
+        {
+          "id": "w15-19",
+          "object": "wall",
+          "x": 240,
+          "y": 304
+        },
+        {
+          "id": "w16-19",
+          "object": "wall",
+          "x": 256,
+          "y": 304
+        },
+        {
+          "id": "w17-19",
+          "object": "wall",
+          "x": 272,
+          "y": 304
+        },
+        {
+          "id": "w18-19",
+          "object": "wall",
+          "x": 288,
+          "y": 304
+        },
+        {
+          "id": "w19-19",
+          "object": "wall",
+          "x": 304,
+          "y": 304
+        },
+        {
+          "id": "w20-19",
+          "object": "wall",
+          "x": 320,
+          "y": 304
+        },
+        {
+          "id": "w21-19",
+          "object": "wall",
+          "x": 336,
+          "y": 304
+        },
+        {
+          "id": "w22-19",
+          "object": "wall",
+          "x": 352,
+          "y": 304
+        },
+        {
+          "id": "w23-19",
+          "object": "wall",
+          "x": 368,
+          "y": 304
+        },
+        {
+          "id": "w24-19",
+          "object": "wall",
+          "x": 384,
+          "y": 304
+        },
+        {
+          "id": "w25-19",
+          "object": "wall",
+          "x": 400,
+          "y": 304
+        },
+        {
+          "id": "w26-19",
+          "object": "wall",
+          "x": 416,
+          "y": 304
+        },
+        {
+          "id": "w27-19",
+          "object": "wall",
+          "x": 432,
+          "y": 304
+        },
+        {
+          "id": "w28-19",
+          "object": "wall",
+          "x": 448,
+          "y": 304
+        },
+        {
+          "id": "w29-19",
+          "object": "wall",
+          "x": 464,
+          "y": 304
+        }
+      ],
+      "name": "Walls",
+      "parallaxX": 1,
+      "parallaxY": 1,
+      "visible": true
+    },
+    {
+      "id": "items",
+      "instances": [
+        {
+          "id": "gem1",
+          "object": "gem",
+          "x": 136,
+          "y": 168
+        },
+        {
+          "id": "gem2",
+          "object": "gem",
+          "x": 56,
+          "y": 56
+        },
+        {
+          "id": "gem3",
+          "object": "gem",
+          "x": 424,
+          "y": 56
+        },
+        {
+          "id": "gem4",
+          "object": "gem",
+          "x": 136,
+          "y": 160
+        },
+        {
+          "id": "gem5",
+          "object": "gem",
+          "x": 392,
+          "y": 264
+        },
+        {
+          "id": "gem6",
+          "object": "gem",
+          "x": 280,
+          "y": 280
+        },
+        {
+          "id": "gem7",
+          "object": "gem",
+          "x": 440,
+          "y": 168
+        },
+        {
+          "id": "gem8",
+          "object": "gem",
+          "x": 40,
+          "y": 280
+        }
+      ],
+      "name": "Items",
+      "parallaxX": 1,
+      "parallaxY": 1,
+      "visible": true
+    },
+    {
+      "id": "player",
+      "instances": [
+        {
+          "id": "explorer1",
+          "object": "explorer",
+          "x": 248,
+          "y": 168
+        }
+      ],
+      "name": "Player",
+      "parallaxX": 1,
+      "parallaxY": 1,
+      "visible": true
+    },
+    {
+      "id": "hud",
+      "instances": [
+        {
+          "id": "label",
+          "object": "gemText",
+          "x": 8,
+          "y": 6
+        }
+      ],
+      "name": "HUD",
+      "parallaxX": 0,
+      "parallaxY": 0,
+      "visible": true
+    }
+  ],
+  "name": "World",
+  "width": 480
+}

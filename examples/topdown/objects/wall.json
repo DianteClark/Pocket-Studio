@@ -1,0 +1,28 @@
+{
+  "animations": {
+    "wall": {
+      "fps": 0,
+      "frames": [
+        0
+      ],
+      "loop": false
+    }
+  },
+  "behaviors": [
+    {
+      "props": {
+        "oneWay": false
+      },
+      "type": "solid"
+    }
+  ],
+  "defaultAnimation": "wall",
+  "frameHeight": 16,
+  "frameWidth": 16,
+  "id": "wall",
+  "image": "art/wall.png",
+  "kind": "sprite",
+  "name": "Wall",
+  "originX": 0,
+  "originY": 0
+}

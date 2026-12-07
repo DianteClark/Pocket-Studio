@@ -12,9 +12,15 @@ import { clampCamera, type Instance, type TickContext, type World } from './worl
 export interface BehaviorInstance {
   readonly type: string;
   tick(ctx: TickContext): void;
+  /** Running state worth keeping when the behavior is rebuilt by a live edit (e.g. velocity). */
+  getState?(): unknown;
+  setState?(state: unknown): void;
 }
 
 export interface BehaviorType {
+  /** Shown in the editor. */
+  name: string;
+  description: string;
   /** Settings with their default values; also what the editor will show. */
   defaults: Record<string, VarValue>;
   create(props: Record<string, VarValue>, inst: Instance, world: World): BehaviorInstance;
@@ -49,6 +55,8 @@ export function createBehavior(data: BehaviorData, inst: Instance, world: World)
 
 /** Moves in a straight line and bounces off the scene edges. Starts in a random direction. */
 registerBehavior('bounce', {
+  name: 'Bounce around',
+  description: 'Moves in a straight line and bounces off the edges of the scene.',
   defaults: { speed: 60, angle: -1 },
   create(props, inst, world) {
     const speed = num(props.speed, 60);
@@ -58,6 +66,14 @@ registerBehavior('bounce', {
     let vy = Math.sin(a) * speed;
     return {
       type: 'bounce',
+      // Keep the direction of travel across live edits; adopt a new speed.
+      getState: () => ({ vx, vy }),
+      setState(st) {
+        const s = st as { vx: number; vy: number };
+        const len = Math.hypot(s.vx, s.vy) || 1;
+        vx = (s.vx / len) * speed;
+        vy = (s.vy / len) * speed;
+      },
       tick({ dt, world }) {
         inst.x += vx * dt;
         inst.y += vy * dt;
@@ -83,6 +99,8 @@ registerBehavior('bounce', {
 
 /** Spins at a constant rate. */
 registerBehavior('rotate', {
+  name: 'Rotate',
+  description: 'Spins at a steady speed.',
   defaults: { degreesPerSecond: 90 },
   create(props, inst) {
     const rate = num(props.degreesPerSecond, 90);
@@ -100,6 +118,8 @@ registerBehavior('rotate', {
 
 /** Moves in 8 directions with the left/right/up/down actions, switching walk/idle animations. */
 registerBehavior('eightDirection', {
+  name: '8-direction movement',
+  description: 'Walk in any direction with the arrow keys or WASD. Walls (solids) block it.',
   defaults: { speed: 100, walkAnimation: '', idleAnimation: '' },
   create(props, inst) {
     const speed = num(props.speed, 100);
@@ -107,15 +127,21 @@ registerBehavior('eightDirection', {
     const idle = str(props.idleAnimation, '');
     return {
       type: 'eightDirection',
-      tick({ dt, input }) {
+      tick({ dt, input, world }) {
         let dx = input.axis('left', 'right');
         let dy = input.axis('up', 'down');
         if (dx !== 0 && dy !== 0) {
           dx *= Math.SQRT1_2;
           dy *= Math.SQRT1_2;
         }
-        inst.x += dx * speed * dt;
-        inst.y += dy * speed * dt;
+        // Walls (solids) block movement; slide along them instead of sticking.
+        if (world.solids.length) {
+          moveX(world, inst, dx * speed * dt);
+          moveY(world, inst, dy * speed * dt);
+        } else {
+          inst.x += dx * speed * dt;
+          inst.y += dy * speed * dt;
+        }
         if (dx !== 0) inst.mirrored = dx < 0;
         const moving = dx !== 0 || dy !== 0;
         if (moving && walk) inst.play(walk);
@@ -127,6 +153,8 @@ registerBehavior('eightDirection', {
 
 /** Keeps the object's bounds inside the scene. Each side can be switched off (e.g. bottom, so you can fall into pits). */
 registerBehavior('stayInScene', {
+  name: 'Stay in scene',
+  description: 'Can\'t leave the scene. Each side can be switched off, e.g. bottom, so you can fall into pits.',
   defaults: { left: true, right: true, top: true, bottom: true },
   create(props, inst) {
     const on = (k: string) => props[k] !== false;
@@ -145,6 +173,8 @@ registerBehavior('stayInScene', {
 
 /** Blocks movement of platformer characters. `oneWay`: can be jumped through from below and stood on. */
 registerBehavior('solid', {
+  name: 'Solid',
+  description: 'Blocks platformers and walkers. One-way: can be jumped through from below.',
   defaults: { oneWay: false },
   create(props, inst) {
     inst.solid = props.oneWay === true ? 'oneWay' : 'full';
@@ -206,6 +236,14 @@ export class PlatformerBehavior implements BehaviorInstance {
     this.onGround = isOnGround(world, inst);
   }
 
+  getState() {
+    return { vx: this.vx, vy: this.vy, onGround: this.onGround, coyote: this.coyote, buffer: this.buffer, jumping: this.jumping };
+  }
+
+  setState(state: unknown) {
+    Object.assign(this, state as object);
+  }
+
   tick({ dt, world, input }: TickContext) {
     const inst = this.inst;
 
@@ -263,6 +301,8 @@ export class PlatformerBehavior implements BehaviorInstance {
 }
 
 registerBehavior('platformer', {
+  name: 'Platformer',
+  description: 'Run and jump with gravity. Includes coyote time, jump buffering and variable jump height.',
   defaults: {
     maxSpeed: 110,
     acceleration: 900,
@@ -287,15 +327,20 @@ registerBehavior('platformer', {
  * (roughly "how quickly it catches up", per second). Stays inside the scene.
  */
 registerBehavior('cameraFollow', {
+  name: 'Camera follow',
+  description: 'Keeps this object in view. Smoothing 0 snaps; higher values glide.',
   defaults: { smoothing: 8, offsetX: 0, offsetY: -16 },
   create(props, inst, world) {
     const smoothing = num(props.smoothing, 8);
     const ox = num(props.offsetX, 0);
     const oy = num(props.offsetY, -16);
-    // Start centred, so the camera doesn't swoop in when the scene begins.
-    world.centerCameraOn(inst.x + ox, inst.y + oy);
-    world.prevCamera.x = world.camera.x;
-    world.prevCamera.y = world.camera.y;
+    // Start centred, so the camera doesn't swoop in when the scene begins
+    // (but not when rebuilt by a live edit mid-game).
+    if (world.tick === 0) {
+      world.centerCameraOn(inst.x + ox, inst.y + oy);
+      world.prevCamera.x = world.camera.x;
+      world.prevCamera.y = world.camera.y;
+    }
     return {
       type: 'cameraFollow',
       tick({ dt, world }) {

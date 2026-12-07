@@ -1,0 +1,11 @@
+{
+  "events": [
+    {
+      "id": "hello",
+      "kind": "comment",
+      "text": "Your game’s rules go here. Click + Event to add one."
+    }
+  ],
+  "id": "main-events",
+  "name": "Main events"
+}

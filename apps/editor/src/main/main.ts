@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveInside, writeJsonFile } from '@pocket-studio/format/node';
 import { isWritablePath, type FileWrite } from '../shared/api.js';
 import { loadProjectResponse } from './load.js';
+import { createFromTemplate, TEMPLATES } from './templates.js';
 
 const startedAt = Date.now();
 
@@ -32,11 +33,14 @@ function writeSettings(s: { lastProject?: string }) {
   writeFileSync(settingsFile(), JSON.stringify(s, null, 2));
 }
 
+/** Folder holding the starter projects (examples/ in development, bundled resources when packaged). */
+function examplesRoot(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'examples') : join(app.getAppPath(), '..', '..', 'examples');
+}
+
 /** The example project bundled with the app: opened on first run. */
 function exampleProject(): string {
-  return app.isPackaged
-    ? join(process.resourcesPath, 'examples', 'platformer')
-    : join(app.getAppPath(), '..', '..', 'examples', 'platformer');
+  return join(examplesRoot(), 'platformer');
 }
 
 function createWindow() {
@@ -87,8 +91,22 @@ function createWindow() {
       await new Promise((r) => setTimeout(r, 1200));
       const stats = await w.webContents.executeJavaScript('window.__game && { ...window.__game.stats }');
       writeFileSync(selftest.replace(/\.png$/, '') + '-play.png', (await w.webContents.capturePage()).toPNG());
-      const ok = editorOk && gameOk;
-      console.log(JSON.stringify({ selftest: ok ? 'pass' : 'fail', editorOk, gameOk, launchToEditorMs, stats }));
+      // New project → playing, through the real UI, timed.
+      let newProjectMs: number | null = null;
+      let newOk = true;
+      if (process.env.PS_PROJECTS_DIR) {
+        await w.webContents.executeJavaScript('window.__editor.stopPlay()');
+        const t0 = Date.now();
+        await w.webContents.executeJavaScript(`document.getElementById('new').click()`);
+        newOk = await poll(`!!document.querySelector('.template-card[data-template="platformer"]')`, 5000);
+        await w.webContents.executeJavaScript(`document.querySelector('.new-project .btn.primary').click()`);
+        newOk = newOk && (await poll(`document.getElementById('project-name').textContent === 'My Game' && !!window.__editor`, 10000));
+        await w.webContents.executeJavaScript(`document.getElementById('play').click()`);
+        newOk = newOk && (await poll('!!(window.__game && window.__game.stats.tick > 0)', 10000));
+        newProjectMs = Date.now() - t0;
+      }
+      const ok = editorOk && gameOk && newOk;
+      console.log(JSON.stringify({ selftest: ok ? 'pass' : 'fail', editorOk, gameOk, newOk, launchToEditorMs, newProjectToPlayingMs: newProjectMs, stats }));
       app.exit(ok ? 0 : 1);
     });
   }
@@ -137,6 +155,26 @@ app.whenReady().then(() => {
       if (typeof w?.path !== 'string' || !isWritablePath(w.path)) throw new Error(`Not allowed to write ${String(w?.path)}`);
     }
     for (const w of writes as FileWrite[]) await writeJsonFile(projectRoot, w.path, w.data);
+  });
+
+  ipcMain.handle('project:templates', () => TEMPLATES);
+  ipcMain.handle('project:defaultLocation', () => process.env.PS_PROJECTS_DIR ?? join(app.getPath('documents'), 'Pocket Studio'));
+  ipcMain.handle('project:chooseLocation', async () => {
+    const opts = { title: 'Where should the new project go?', properties: ['openDirectory' as const, 'createDirectory' as const] };
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    return r.canceled ? null : (r.filePaths[0] ?? null);
+  });
+  ipcMain.handle('project:create', async (_e, req: { template: unknown; parent: unknown; name: unknown }) => {
+    if (typeof req?.template !== 'string' || typeof req.parent !== 'string' || typeof req.name !== 'string') throw new Error('Bad request');
+    mkdirSync(req.parent, { recursive: true });
+    const dir = await createFromTemplate(examplesRoot(), req.template, req.parent, req.name);
+    const res = await loadProjectResponse(dir);
+    if (res.ok) {
+      projectRoot = dir;
+      writeSettings({ ...readSettings(), lastProject: dir });
+      win?.setTitle(`${res.bundle.project.name} — Pocket Studio`);
+    }
+    return res;
   });
 
   ipcMain.handle('project:initial', () => readSettings().lastProject ?? exampleProject());

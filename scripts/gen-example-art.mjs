@@ -241,3 +241,93 @@ mkdirSync(proot, { recursive: true });
 }
 
 console.log(`Wrote sprite sheets to ${proot}`);
+
+
+// =====================================================================
+// Top-down starter art → examples/topdown/art
+// =====================================================================
+const troot = join(dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'topdown', 'art');
+mkdirSync(troot, { recursive: true });
+const speckle = (x, y, k) => ((x * 73856093) ^ (y * 19349663) ^ (k * 83492791)) >>> 0;
+
+// ---------- floor: 2 frames. 0 grass, 1 path ----------
+{
+  const s = sheet(16, 16, 2);
+  const g = [hex('#5aa04a'), hex('#4c8f3f'), hex('#6cb85a'), hex('#83c96d')];
+  const d = [hex('#c9a46b'), hex('#b8925a'), hex('#d8b882'), hex('#a8834d')];
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      const r = speckle(x, y, 7) % 100;
+      s.set(0, x, y, r < 70 ? g[0] : r < 85 ? g[1] : r < 95 ? g[2] : g[3]);
+      const r2 = speckle(x, y, 11) % 100;
+      s.set(1, x, y, r2 < 70 ? d[0] : r2 < 85 ? d[1] : r2 < 95 ? d[2] : d[3]);
+    }
+  // little grass tufts
+  for (const [x, y] of [[3, 4], [11, 9], [6, 13]]) { s.set(0, x, y, g[3]); s.set(0, x, y - 1, g[2]); }
+  writeFileSync(join(troot, 'floor.png'), png(s.w, s.h, s.buf));
+}
+
+// ---------- wall: stone block 16x16 ----------
+{
+  const s = sheet(16, 16, 1);
+  const base = hex('#7d7f8c'), dark = hex('#5a5b66'), light = hex('#a4a6b3'), mortar = hex('#3e3f48');
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      const row = Math.floor(y / 8);
+      const off = row % 2 ? 4 : 0;
+      const mx = (x + off) % 8 === 0;
+      const my = y % 8 === 0;
+      let c = base;
+      if (mx || my) c = mortar;
+      else if (y % 8 === 1 || (x + off) % 8 === 1) c = light;
+      else if (y % 8 === 7 || (x + off) % 8 === 7) c = dark;
+      else if (speckle(x, y, 3) % 100 < 8) c = dark;
+      s.set(0, x, y, c);
+    }
+  writeFileSync(join(troot, 'wall.png'), png(s.w, s.h, s.buf));
+}
+
+// ---------- explorer: 4 frames top-down-ish (idle 0-1, walk 2-3), 16x16 ----------
+{
+  const FW = 16, FH = 16, N = 4;
+  const s = sheet(FW, FH, N);
+  const skin = hex('#f2c59b'), hair = hex('#3a2a4a'), tunic = hex('#3f7fd0'), tunicDark = hex('#2c5ea0'), boot = hex('#4a3020'), dark = hex('#1a1426'), white = hex('#ffffff');
+  const rect = (f, x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) s.set(f, x, y, c); };
+  for (let f = 0; f < N; f++) {
+    const bob = f === 1 ? 1 : 0;
+    const step = f === 2 ? 1 : f === 3 ? -1 : 0;
+    rect(f, 5, 13 + Math.max(0, step), 2, 2 - Math.max(0, step), boot);
+    rect(f, 9, 13 + Math.max(0, -step), 2, 2 - Math.max(0, -step), boot);
+    rect(f, 4, 8 + bob, 8, 5, tunic);
+    rect(f, 4, 12 + bob, 8, 1, tunicDark);
+    rect(f, 3, 9 + bob, 1, 3, skin);
+    rect(f, 12, 9 + bob, 1, 3, skin);
+    rect(f, 4, 2 + bob, 8, 6, skin);
+    rect(f, 4, 1 + bob, 8, 3, hair);
+    rect(f, 4, 4 + bob, 1, 2, hair);
+    rect(f, 11, 4 + bob, 1, 2, hair);
+    s.set(f, 6, 5 + bob, white); s.set(f, 6, 6 + bob, dark);
+    s.set(f, 9, 5 + bob, white); s.set(f, 9, 6 + bob, dark);
+    outline(s, f, FW, FH, dark);
+  }
+  writeFileSync(join(troot, 'explorer.png'), png(s.w, s.h, s.buf));
+}
+
+// ---------- gem: 4-frame sparkle, 12x12 ----------
+{
+  const FW = 12, FH = 12, N = 4;
+  const s = sheet(FW, FH, N);
+  const c1 = hex('#e04fd0'), c2 = hex('#ff9cf0'), c3 = hex('#9a2a90'), dark = hex('#3a0a36'), white = hex('#ffffff');
+  for (let f = 0; f < N; f++) {
+    for (let y = 1; y < 11; y++) {
+      const half = y <= 4 ? y : 10 - y;
+      for (let x = 6 - half; x < 6 + half; x++) s.set(f, x, y, x < 5 ? c2 : x > 6 ? c3 : c1);
+    }
+    outline(s, f, FW, FH, dark);
+    const sp = [[4, 3], [7, 5], [5, 7], [6, 4]][f];
+    s.set(f, sp[0], sp[1], white);
+  }
+  writeFileSync(join(troot, 'gem.png'), png(s.w, s.h, s.buf));
+}
+
+console.log(`Wrote sprite sheets to ${troot}`);

@@ -1,0 +1,24 @@
+{
+  "animations": {
+    "sparkle": {
+      "fps": 6,
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": true
+    }
+  },
+  "behaviors": [],
+  "defaultAnimation": "sparkle",
+  "frameHeight": 12,
+  "frameWidth": 12,
+  "id": "gem",
+  "image": "art/gem.png",
+  "kind": "sprite",
+  "name": "Gem",
+  "originX": 0.5,
+  "originY": 0.5
+}

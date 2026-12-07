@@ -299,6 +299,72 @@ try {
   await page.keyboard.press('Control+1');
   check(await page.isVisible('.scene-view'), 'Ctrl+1 returns to the scene');
 
+  // ================================================================ live editing
+  console.log('\nLive editing');
+  await play();
+  await page.click('#split');
+  check(await page.isVisible('.scene-view'), 'Edit while playing shows the editor next to the game');
+  // Tag the running world: if anything restarted the game, the tag would be gone.
+  const tick0 = await page.evaluate(() => {
+    window.__game.world.__smokeTag = 'still-the-same-game';
+    return window.__game.world.tick;
+  });
+
+  // Tune the hero's jump in the inspector while the game runs.
+  const heroBox = await centreOf('hero1');
+  await page.mouse.click(heroBox.x, heroBox.y);
+  const jumpField = page.locator('.behavior:has-text("Platformer") label:has-text("Jump strength") input');
+  await jumpField.fill('420');
+  await jumpField.press('Enter');
+  await page.waitForFunction(() => {
+    const h = window.__game.world.getInstance('hero1');
+    return h.behaviors.find((b) => b.type === 'platformer').jumpStrength === 420;
+  }, null, { timeout: 3000 });
+  check(true, 'changing Jump strength applies to the running game');
+
+  // Drag a coin in the editor: it moves in the game too.
+  // A coin that's visible in the (half-width) editor view.
+  const liveCoin = await page.evaluate(() => {
+    const v = window.__editor.view;
+    const b = v.el.getBoundingClientRect();
+    return window.__game.world.instancesOf('coin').map((c) => c.id).find((id) => {
+      const r = v.screenRect(id);
+      return r && r.left > 10 && r.right < b.width - 10 && r.top > 10 && r.bottom < b.height - 10;
+    });
+  });
+  const coinBefore = await page.evaluate((id) => window.__game.world.getInstance(id).x, liveCoin);
+  const cp = await centreOf(liveCoin);
+  await page.mouse.move(cp.x, cp.y);
+  await page.mouse.down();
+  const z = await page.evaluate(() => window.__editor.view.cam.zoom);
+  await page.mouse.move(cp.x + 32 * z, cp.y, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const coinAfter = await page.evaluate((id) => window.__game.world.getInstance(id).x, liveCoin);
+  const coinInEditor = (await docInst(liveCoin)).x;
+  check(coinAfter === coinInEditor && coinAfter - coinBefore > 20, `dragging a coin moves it in the running game (${coinAfter - coinBefore} px, matching the editor)`);
+  const after = await page.evaluate(() => ({ tick: window.__game.world.tick, tag: window.__game.world.__smokeTag }));
+  check(after.tag === 'still-the-same-game' && after.tick > tick0, `the game kept running through the edits, no restart (tick ${tick0} → ${after.tick})`);
+  await page.screenshot({ path: 'test-results/07-edit-while-playing.png' });
+
+  // Undo the jump change: the game follows.
+  await page.click('#game');
+  await page.click('#undo');
+  await page.click('#undo');
+  await page.waitForFunction(() => window.__game.world.getInstance('hero1').behaviors.find((b) => b.type === 'platformer').jumpStrength === 300, null, { timeout: 3000 });
+  check(true, 'undo applies to the running game as well');
+  await page.click('#play');
+  await page.waitForFunction(() => !window.__game, null, { timeout: 5000 });
+
+  // Play from here: P starts with the hero at the mouse.
+  const spot = await scenePoint(200, 150);
+  await page.mouse.move(spot.x, spot.y);
+  await page.keyboard.press('KeyP');
+  await page.waitForFunction(() => window.__game && window.__game.world.tick > 0, null, { timeout: 10000 });
+  const placed = await page.evaluate(() => ({ x: window.__game.world.getInstance('hero1').x, cam: window.__game.world.camera.x }));
+  check(Math.abs(placed.x - 200) < 4, `P plays from the mouse position (hero at x ${placed.x.toFixed(0)})`);
+  await stop();
+
   // ================================================================ engine (test scene)
   console.log('\nEngine stress test');
   await openEditor(testScene);

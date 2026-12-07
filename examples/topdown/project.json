@@ -1,0 +1,15 @@
+{
+  "backgroundColor": "#0e0e16",
+  "formatVersion": 2,
+  "globals": {
+    "Gems": 0,
+    "Total": 0
+  },
+  "name": "Top-down Starter",
+  "pixelArt": true,
+  "resolution": {
+    "height": 180,
+    "width": 320
+  },
+  "startScene": "world"
+}

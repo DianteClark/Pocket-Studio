@@ -2,7 +2,7 @@
 
 An offline, all-in-one 2D game engine. Open it, and get a character moving on screen in under 30 seconds. Art, maps, sound, music and logic all live in one project and feed the running game live.
 
-> Status: early development (Milestone 2 in progress: platformer engine, scene editor and event sheets work; live editing and new projects come next).
+> Status: early development. Milestone 2 (first playable editor) is complete: you can make small games. Next: the debugger, state machines and rewind.
 
 ## Goals
 
@@ -24,7 +24,7 @@ npm run editor     # launch the desktop app with the platformer starter
 npm run dev        # or: run the editor UI in your browser at http://localhost:5173
 ```
 
-The editor opens on the starter level.
+The editor opens on the starter level. **New…** (Ctrl+N) starts a fresh project from a starter (Platformer, Top-down, or Blank boxes); every one is playable straight away with F5.
 
 | To… | Do this |
 | --- | --- |
@@ -37,7 +37,9 @@ The editor opens on the starter level.
 | Pan / zoom | Middle-drag, right-drag or **Space**+drag to pan. **Ctrl**+scroll (or pinch) to zoom. **0** fits the whole scene. |
 | Grid snapping | **G** toggles it |
 | Game rules | Open the **Events** tab (**Ctrl+2**). Each event reads like a sentence: *Hero: On collision with Coin → Coin: Destroy, System: Add 1 to Coins.* Click **+ Event**, pick a condition, then **+ Add action**. Mistakes are flagged as you type. |
-| Play | **F5** or the **Play** button. Arrow keys / WASD to run, **Space** to jump. **Esc** to stop. |
+| Tune behaviors | Select an object: under **every copy** you can change its behaviors (speed, jump strength, gravity…) and variables, or add new ones. |
+| Play | **F5** or the **Play** button. Arrow keys / WASD to run, **Space** to jump. **Esc** to stop. **P** plays from the mouse position. |
+| Edit while playing | While playing, click **⧉ Edit while playing**: the editor and game sit side by side and every change (moving things, painting, tuning behaviors, editing events, undo) applies to the running game without restarting. Click the game to control it again. |
 
 Changes save automatically.
 

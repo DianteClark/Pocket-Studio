@@ -36,7 +36,7 @@ export interface GameStats {
  * The editor's preview and exported games both use this class unchanged.
  */
 export class Game {
-  readonly bundle: ProjectBundle;
+  bundle: ProjectBundle;
   readonly input: Input;
   readonly renderer: Renderer;
   readonly loop = new FixedStep();
@@ -105,6 +105,35 @@ export class Game {
     for (const t of this.textures.values()) t.dispose();
     this.assets.text?.dispose();
     this.renderer.dispose();
+  }
+
+  /**
+   * Apply edits to the running game without restarting (see World.hotReload).
+   * Loads any new sprite sheets first so nothing flickers.
+   */
+  async hotReload(next: ProjectBundle): Promise<void> {
+    const bundle = structuredClone(next);
+    await loadProjectTextures(this.renderer, Object.values(bundle.objects), this.opts.assetUrl, this.textures);
+    this.bundle = bundle;
+    this.world.hotReload(bundle);
+  }
+
+  /**
+   * "Play from here": move the player (the object the camera follows, or
+   * failing that the first platformer / 8-direction object) to a spot, and
+   * point the camera at it. Returns false if there's no obvious player.
+   */
+  placePlayer(x: number, y: number): boolean {
+    const all = [...this.world.instances()];
+    const has = (t: string) => (i: (typeof all)[number]) => i.behaviors.some((b) => b.type === t);
+    const player = all.find(has('cameraFollow')) ?? all.find(has('platformer')) ?? all.find(has('eightDirection'));
+    if (!player) return false;
+    player.x = player.prevX = x;
+    player.y = player.prevY = y;
+    this.world.centerCameraOn(x, y);
+    this.world.prevCamera.x = this.world.camera.x;
+    this.world.prevCamera.y = this.world.camera.y;
+    return true;
   }
 
   /** Start over completely: the current (or another) scene, with global variables reset. */

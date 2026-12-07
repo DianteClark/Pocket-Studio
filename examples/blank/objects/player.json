@@ -1,0 +1,28 @@
+{
+  "behaviors": [
+    {
+      "props": {},
+      "type": "platformer"
+    },
+    {
+      "props": {},
+      "type": "stayInScene"
+    },
+    {
+      "props": {
+        "offsetX": 0,
+        "offsetY": -16,
+        "smoothing": 8
+      },
+      "type": "cameraFollow"
+    }
+  ],
+  "color": "#6c8cff",
+  "height": 16,
+  "id": "player",
+  "kind": "box",
+  "name": "Player",
+  "originX": 0.5,
+  "originY": 1,
+  "width": 12
+}

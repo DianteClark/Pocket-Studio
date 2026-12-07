@@ -6,6 +6,10 @@ const bridge: PocketBridge = {
   loadProject: (dir) => ipcRenderer.invoke('project:load', dir),
   initialProject: () => ipcRenderer.invoke('project:initial'),
   writeFiles: (writes) => ipcRenderer.invoke('project:write', writes),
+  templates: () => ipcRenderer.invoke('project:templates'),
+  defaultLocation: () => ipcRenderer.invoke('project:defaultLocation'),
+  chooseLocation: () => ipcRenderer.invoke('project:chooseLocation'),
+  createProject: (req) => ipcRenderer.invoke('project:create', req),
   assetUrl: (path) => `ps-asset://project/${path.split('/').map(encodeURIComponent).join('/')}`,
 };
 

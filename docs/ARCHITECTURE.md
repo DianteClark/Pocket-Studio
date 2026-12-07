@@ -68,6 +68,10 @@ Stable ids for everything, sorted pretty-printed JSON, a format version with aut
 - Input is mapped to named actions (`left`, `jump`) and latched once per tick.
 - Budgets: 5,000 moving sprites at 60 fps on a mid-range laptop; under 1 MB of engine code in a web export before assets (currently ~21 KB including the editor UI).
 
+## Live editing
+
+While a game runs, the editor can sit beside it. Every edit goes through the same document model as always, and the running game receives the edited project: `World.hotReload` compares it with what's running and patches only what changed. Moved objects move; new ones appear; deleted ones vanish; collected coins stay collected; object types swap in place, with behaviors rebuilt but keeping their momentum (`getState`/`setState`); edited events recompile; global variables keep their current values, and new ones start at their starting value. Nothing restarts.
+
 ## Events
 
 Event sheets are the no-code logic: each event is "when all these conditions are true, do these actions", with optional sub-events that only run when their parent does.
@@ -84,7 +88,7 @@ Event sheets are the no-code logic: each event is "when all these conditions are
 | | Milestone | Playable result |
 | --- | --- | --- |
 | M1 | Foundation: repo, format, runtime core, Electron shell | Test scene of sprites moving at 60 fps, loaded from a project folder |
-| M2 | First playable editor: platformer engine ✓, scene editor ✓, event sheets ✓, live editing + new projects | A starter platformer with a character moving within 30 s of a new project |
+| M2 ✓ | First playable editor: platformer engine, scene editor, event sheets, live editing, new projects from starters | A starter platformer with a character moving within 30 s of a new project (measured: ~1.5 s of app time) |
 | M3 | Debugger, state machines, rewind | The "why didn't it fire?" inspector on real games |
 | M4 | Maps and audio: tilemap editor, sound designer, music studio | Full levels with sound and music, edited while the game runs |
 | M5 | Art tools: pixel + animation editor, paint mode, asset browser | A game whose every asset was made inside the engine |

@@ -1,5 +1,5 @@
-import type { ObjectFile } from '@pocket-studio/format';
-import { loadImage, restingFrame } from '@pocket-studio/runtime';
+import { VAR_NAME, type ObjectFile, type VarValue } from '@pocket-studio/format';
+import { behaviorTypes, loadImage, restingFrame } from '@pocket-studio/runtime';
 import type { ProjectDoc } from './document.js';
 import type { SceneView } from './scene-view.js';
 
@@ -144,6 +144,7 @@ export class Inspector {
   readonly el = h('div', { className: 'inspector' });
   private signature = '';
   private fields: Field[] = [];
+  private syncs: (() => void)[] = [];
 
   constructor(
     private doc: ProjectDoc,
@@ -155,13 +156,20 @@ export class Inspector {
 
   render() {
     const sel = this.doc.selectedInstances();
-    const sig = sel.length === 0 ? `scene:${this.doc.sceneId}` : sel.map((s) => s.inst.id).join(',');
+    const types = new Set(sel.map((s) => s.inst.object));
+    const objectShape = types.size === 1 ? (() => {
+      const t = this.doc.bundle.objects[[...types][0]!];
+      return t ? `|${t.behaviors.map((b) => b.type).join(',')}|${Object.keys(t.variables ?? {}).join(',')}` : '';
+    })() : '';
+    const sig = sel.length === 0 ? `scene:${this.doc.sceneId}` : sel.map((s) => s.inst.id).join(',') + objectShape;
     if (sig === this.signature) {
-      for (const f of this.fields) if (document.activeElement !== f.input) f.input.value = f.read();
+      for (const f of this.fields) if (document.activeElement !== f.input && f.input.type !== 'checkbox') f.input.value = f.read();
+      for (const s of this.syncs) s();
       return;
     }
     this.signature = sig;
     this.fields = [];
+    this.syncs = [];
     if (sel.length === 0) this.renderScene();
     else this.renderSelection();
   }
@@ -253,6 +261,101 @@ export class Inspector {
         btn('Delete', 'Delete', () => this.doc.edit('Delete', () => this.doc.removeInstances([...this.doc.selection]))),
       ),
     );
+    const sameType = new Set(sel().map((s) => s.inst.object)).size === 1;
+    if (type && sameType) this.el.append(this.objectSection(type.id));
+  }
+
+  /** Settings shared by every copy of an object type: behaviors (tunable while playing) and variables. */
+  private objectSection(objectId: string): HTMLElement {
+    const obj = () => this.doc.bundle.objects[objectId]!;
+    const t = obj();
+    const types = behaviorTypes();
+    const section = h('div', { className: 'object-section' });
+    section.append(
+      h('h3', {}, `${t.name} (every copy)`),
+      h('p', { className: 'panel-hint tight' }, 'Changes here apply to all of them, even while the game is running.'),
+    );
+
+    // Behaviors
+    section.append(h('h4', {}, 'Behaviors'));
+    t.behaviors.forEach((b, bi) => {
+      const bt = types.get(b.type);
+      const remove = h('button', { className: 'btn icon small', title: `Remove ${bt?.name ?? b.type}`, textContent: '✕' });
+      remove.onclick = () => this.doc.editObject(objectId, `Remove ${bt?.name ?? b.type}`, (o) => o.behaviors.splice(bi, 1));
+      const box = h('div', { className: 'behavior' }, h('div', { className: 'behavior-head' }, h('span', { title: bt?.description ?? '' }, bt?.name ?? b.type), remove));
+      const settings = { ...(bt?.defaults ?? {}), ...b.props };
+      for (const key of Object.keys(settings)) {
+        const read = () => {
+          const cur = obj().behaviors[bi];
+          return (cur?.props[key] ?? bt?.defaults[key] ?? '') as VarValue;
+        };
+        const commit = (v: VarValue) =>
+          this.doc.editObject(objectId, `Set ${label(key)}`, (o) => {
+            const target = o.behaviors[bi];
+            if (target) target.props = { ...target.props, [key]: v };
+          });
+        box.append(this.valueField(label(key), read, commit));
+      }
+      section.append(box);
+    });
+    const add = h('select', { className: 'field-input' }) as HTMLSelectElement;
+    add.append(h('option', { value: '', textContent: '+ Add behavior…' }));
+    for (const [id, bt] of types) {
+      if (t.behaviors.some((b) => b.type === id)) continue;
+      add.append(h('option', { value: id, textContent: bt.name, title: bt.description }));
+    }
+    add.onchange = () => {
+      const id = add.value;
+      if (!id) return;
+      this.doc.editObject(objectId, `Add ${types.get(id)?.name ?? id}`, (o) => o.behaviors.push({ type: id, props: {} }));
+    };
+    section.append(add);
+
+    // Variables
+    section.append(h('h4', {}, 'Variables'));
+    for (const name of Object.keys(t.variables ?? {})) {
+      const remove = h('button', { className: 'btn icon small', title: `Remove ${name}`, textContent: '✕' });
+      remove.onclick = () => this.doc.editObject(objectId, `Remove variable ${name}`, (o) => {
+        const v = { ...(o.variables ?? {}) };
+        delete v[name];
+        o.variables = v;
+      });
+      const field = this.valueField(name, () => obj().variables?.[name] ?? 0, (v) =>
+        this.doc.editObject(objectId, `Set ${name}`, (o) => (o.variables = { ...(o.variables ?? {}), [name]: v })),
+      );
+      section.append(h('div', { className: 'var-row' }, field, remove));
+    }
+    const newName = h('input', { className: 'field-input', placeholder: 'New variable, e.g. Health', spellcheck: false }) as HTMLInputElement;
+    newName.onkeydown = (e) => {
+      if (e.key !== 'Enter') return;
+      const n = newName.value.trim();
+      if (!VAR_NAME.test(n) || n in (obj().variables ?? {})) {
+        newName.classList.add('invalid');
+        newName.title = 'Use letters, digits and _, starting with a letter (and a name not already used)';
+        return;
+      }
+      this.doc.editObject(objectId, `Add variable ${n}`, (o) => (o.variables = { ...(o.variables ?? {}), [n]: 0 }));
+    };
+    newName.oninput = () => newName.classList.remove('invalid');
+    section.append(newName);
+    return section;
+  }
+
+  /** A field for a number, text or on/off setting, matching the current value's type. */
+  private valueField(text: string, read: () => VarValue, commit: (v: VarValue) => void): HTMLElement {
+    const v = read();
+    if (typeof v === 'boolean') {
+      const input = h('input', { type: 'checkbox', checked: v }) as HTMLInputElement;
+      input.onchange = () => commit(input.checked);
+      this.fields.push({ input, read: () => String(read()) });
+      const wrap = h('label', { className: 'check small' }, input, h('span', {}, text));
+      // Keep the checkbox in sync without rebuilding.
+      const sync = () => (input.checked = read() === true);
+      this.syncs.push(sync);
+      return wrap;
+    }
+    if (typeof v === 'number') return this.number(text, () => read() as number, (n) => commit(n));
+    return this.text(text, () => String(read()), (s) => commit(s));
   }
 
   private row(...children: Node[]) {
@@ -303,4 +406,10 @@ export class Inspector {
     this.fields.push({ input, read: () => toSix(read()) });
     return h('label', { className: 'field' }, h('span', {}, label), input);
   }
+}
+
+/** "jumpStrength" → "Jump strength". */
+function label(key: string): string {
+  const words = key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

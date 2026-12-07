@@ -30,6 +30,9 @@ export class App {
   /** Which editor is showing in the middle. */
   mode: 'scene' | 'events' = 'scene';
   private game: Game | null = null;
+  /** Editor shown next to the running game, with edits applied live. */
+  private split = false;
+  private hotReloadQueued = false;
   private saveTimer = 0;
   private saving: Promise<void> | null = null;
   private saveError: string | null = null;
@@ -75,6 +78,7 @@ export class App {
             this.layers.render();
             this.globals.render();
             this.scheduleSave();
+            this.queueHotReload();
           }
         }
         this.updateStatus();
@@ -117,7 +121,7 @@ export class App {
 
   /** Switch between laying out the scene and editing its events. */
   setMode(mode: 'scene' | 'events') {
-    if (this.game) this.stopPlay();
+    if (this.game && !this.split) this.setSplit(true);
     this.mode = mode;
     document.body.classList.toggle('mode-events', mode === 'events');
     for (const tab of document.querySelectorAll<HTMLButtonElement>('.stage-tabs .tab')) {
@@ -146,6 +150,7 @@ export class App {
       this.disposers.push(() => (el.onclick = null));
     };
     on('play', () => (this.game ? this.stopPlay() : void this.startPlay()));
+    on('split', () => this.setSplit(!this.split));
     on('undo', () => this.doc.undo());
     on('redo', () => this.doc.redo());
     on('snap', () => this.toggleSnap());
@@ -165,8 +170,9 @@ export class App {
     const d = this.doc;
     const undo = $<HTMLButtonElement>('undo');
     const redo = $<HTMLButtonElement>('redo');
-    undo.disabled = playing || !d.canUndo;
-    redo.disabled = playing || !d.canRedo;
+    // Undo works while playing too (side by side), and the game follows.
+    undo.disabled = (playing && !this.split) || !d.canUndo;
+    redo.disabled = (playing && !this.split) || !d.canRedo;
     undo.title = d.undoLabel ? `Undo ${d.undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
     redo.title = d.redoLabel ? `Redo ${d.redoLabel} (Ctrl+Shift+Z)` : 'Redo (Ctrl+Shift+Z)';
     const snap = $('snap');
@@ -240,7 +246,33 @@ export class App {
 
   // ------------------------------------------------------------------ play mode
 
-  async startPlay() {
+  /** Show the editor beside the running game; every edit is applied to the game live. */
+  setSplit(on: boolean) {
+    this.split = on;
+    document.body.classList.toggle('split', on);
+    this.updateStatus();
+    $('split').classList.toggle('on', on);
+    $('split').textContent = on ? '⧉ Game only' : '⧉ Edit while playing';
+    this.view.requestDraw();
+    if (!on) $('game').focus();
+  }
+
+  /** Apply the latest edits to the running game, at most once per frame (so dragging updates it live). */
+  private queueHotReload() {
+    if (!this.game || this.hotReloadQueued) return;
+    this.hotReloadQueued = true;
+    requestAnimationFrame(() => {
+      this.hotReloadQueued = false;
+      const g = this.game;
+      if (!g) return;
+      g.hotReload(this.doc.bundle).then(
+        () => this.showPlayProblems(g),
+        (e) => console.warn('[pocket-studio] live edit failed', e),
+      );
+    });
+  }
+
+  async startPlay(opts: { at?: { x: number; y: number } } = {}) {
     if (this.game) return;
     if (this.doc.inProgress) this.doc.commit();
     void this.saveNow();
@@ -254,9 +286,11 @@ export class App {
         canvas,
         bundle: structuredClone(this.doc.bundle),
         assetUrl: this.host.assetUrl,
-        inputTarget: window,
+        // Keys go to the game only while it has focus, so the editor can be used next to it.
+        inputTarget: canvas,
         scene: this.doc.sceneId,
       });
+      if (opts.at) game.placePlayer(opts.at.x, opts.at.y);
       this.game = game;
       (window as unknown as { __game?: Game }).__game = game;
       await game.load();
@@ -279,7 +313,10 @@ export class App {
     this.game.dispose();
     this.game = null;
     (window as unknown as { __game?: Game }).__game = undefined;
-    document.body.classList.remove('playing');
+    document.body.classList.remove('playing', 'split');
+    this.split = false;
+    $('split').classList.remove('on');
+    $('split').textContent = '⧉ Edit while playing';
     $('game').hidden = true;
     $('stats').hidden = true;
     $('play-problems').hidden = true;
@@ -359,7 +396,14 @@ export class App {
       return;
     }
 
-    if (this.game) {
+    if (mod && e.shiftKey && e.code === 'KeyE' && this.game) {
+      e.preventDefault();
+      this.setSplit(!this.split);
+      return;
+    }
+    // While playing, keys go to the game, unless the editor beside it has focus.
+    const inGame = target === $('game') || target === document.body;
+    if (this.game && (!this.split || inGame)) {
       if (e.code === 'Escape') this.stopPlay();
       else if (e.code === 'F8') {
         e.preventDefault();
@@ -428,6 +472,10 @@ export class App {
       v.fitScene();
     } else if (e.key === '1' && !mod) {
       v.setZoom(1);
+    } else if (e.code === 'KeyP' && !mod && !this.game) {
+      // Play from here: start with the player at the mouse.
+      const at = v.mouseWorld;
+      void this.startPlay(at ? { at } : {});
     }
   }
 }
