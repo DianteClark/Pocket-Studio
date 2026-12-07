@@ -202,3 +202,56 @@ describe('World', () => {
     expect(msPerTick(() => world.step(STEP))).toBeLessThan(4);
   });
 });
+
+describe('instancesOf (cached per-type index)', () => {
+  /** What instancesOf must always equal: a full scan in draw order. */
+  const scan = (w: World, type: string) => [...w.instances()].filter((i) => i.type.id === type && !i.destroyed).map((i) => i.id);
+  const same = (w: World) => {
+    for (const type of Object.keys(w.bundle.objects)) expect(w.instancesOf(type).map((i) => i.id), type).toEqual(scan(w, type));
+  };
+
+  it('stays correct through spawn, destroy, live edits and rewind', async () => {
+    const b = await example();
+    const world = new World(b, b.scenes.main!, new Input());
+    same(world);
+    const first = world.instancesOf('blob');
+    const a = world.spawn('blob', 10, 10);
+    same(world);
+    expect(first).not.toContain(a); // lists handed out earlier are left as they were
+    const saved = world.saveState();
+
+    // Destroyed mid-tick: gone straight away, before cleanup at the end of the tick.
+    world.instancesOf('blob')[0]!.destroy();
+    same(world);
+    world.step(STEP);
+    same(world);
+
+    // Live edit: reverse the blobs' draw order, and move one to the back layer.
+    const next = structuredClone(world.bundle);
+    const [back, front] = [next.scenes.main!.layers[0]!, next.scenes.main!.layers[1]!];
+    front.instances.reverse();
+    const blob = [...front.instances].reverse().find((i) => i.object === 'blob')!;
+    front.instances.splice(front.instances.indexOf(blob), 1);
+    back.instances.push(blob);
+    const before = world.instancesOf('blob').map((i) => i.id);
+    world.hotReload(next);
+    same(world);
+    expect(world.instancesOf('blob').map((i) => i.id)).not.toEqual(before);
+
+    // Live edit: an object type removed entirely.
+    const fewer = structuredClone(world.bundle);
+    const gone = Object.keys(fewer.objects).find((id) => id !== 'blob')!;
+    delete fewer.objects[gone];
+    for (const l of fewer.scenes.main!.layers) l.instances = l.instances.filter((i) => i.object !== gone);
+    world.hotReload(fewer);
+    expect(world.instancesOf(gone)).toEqual([]);
+    same(world);
+
+    // Rewind restores the old set.
+    world.hotReload(b);
+    same(world); // fresh cache right before rewinding
+    world.loadState(saved);
+    same(world);
+    expect(world.instancesOf('blob').map((i) => i.id)).toContain(a.id);
+  });
+});

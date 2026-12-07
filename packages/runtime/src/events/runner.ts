@@ -57,7 +57,7 @@ export class EventRunner {
   private memory = new Map<string, unknown>();
   private items: CompiledItem[];
   private machines: CompiledMachine[] = [];
-  private sol = new Map<string, Instance[]>();
+  private sol = new Map<string, readonly Instance[]>();
   private ctx: EventContext;
   /** Where problems found right now are (state machine context), if not the main sheet. */
   private where: string | undefined;
@@ -364,7 +364,7 @@ export class EventRunner {
     return pass;
   }
 
-  private run(items: CompiledItem[], parentSol: Map<string, Instance[]>) {
+  private run(items: CompiledItem[], parentSol: Map<string, readonly Instance[]>) {
     for (const item of items) {
       if (item.kind === 'group') {
         this.run(item.children, parentSol);

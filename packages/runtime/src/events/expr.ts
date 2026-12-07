@@ -21,7 +21,7 @@ export interface ExprContext {
   /** The instance an object condition/action is currently working on. */
   self: Instance | null;
   /** Instances of an object type currently picked by the event's conditions. */
-  picked(objectId: string): Instance[];
+  picked(objectId: string): readonly Instance[];
 }
 
 export type Compiled = (ctx: ExprContext) => Value;

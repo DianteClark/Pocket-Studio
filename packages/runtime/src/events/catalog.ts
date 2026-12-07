@@ -72,7 +72,7 @@ export interface ActionDef extends AceBase {
 export interface EventContext extends ExprContext {
   dt: number;
   /** Replace the picked instances of an object type for the rest of this event. */
-  pick(objectId: string, list: Instance[]): void;
+  pick(objectId: string, list: readonly Instance[]): void;
   requestScene(sceneId: string | null): void;
   /** When tracing: the record of the condition being checked right now. */
   check: ConditionCheck | null;
@@ -157,7 +157,7 @@ function gap(a: Instance, b: Instance): number {
   return Math.hypot(dx, dy);
 }
 
-function nearest(a: Instance, others: Instance[]): { inst: Instance; d: number } | null {
+function nearest(a: Instance, others: readonly Instance[]): { inst: Instance; d: number } | null {
   let best: { inst: Instance; d: number } | null = null;
   for (const b of others) {
     if (b === a || b.destroyed) continue;
