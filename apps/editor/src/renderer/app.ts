@@ -151,6 +151,11 @@ export class App {
     };
     on('play', () => (this.game ? this.stopPlay() : void this.startPlay()));
     on('split', () => this.setSplit(!this.split));
+    on('tl-toggle', () => this.togglePause());
+    on('tl-back', () => this.game?.stepFrame(-1));
+    on('tl-fwd', () => this.game?.stepFrame(1));
+    on('tl-replay', () => this.game?.replay());
+    this.bindTimelineTrack();
     on('undo', () => this.doc.undo());
     on('redo', () => this.doc.redo());
     on('snap', () => this.toggleSnap());
@@ -297,6 +302,8 @@ export class App {
       if (this.game !== game) return; // stopped while loading
       game.start();
       this.showPlayProblems(game);
+      cancelAnimationFrame(this.timelineRaf);
+      this.timelineRaf = requestAnimationFrame(this.updateTimeline);
       canvas.focus();
       $('hint').classList.remove('gone');
       window.addEventListener('keydown', () => $('hint').classList.add('gone'), { once: true });
@@ -323,10 +330,78 @@ export class App {
     $('play').textContent = '▶ Play';
     $('play').classList.remove('stop');
     clearTimeout(this.statsTimer);
+    cancelAnimationFrame(this.timelineRaf);
     this.view.requestDraw();
     this.view.el.focus();
     this.updateStatus();
   }
+
+  // ------------------------------------------------------------------ rewind timeline
+
+  /** Pause, or continue. Continuing from a rewound moment starts a new future from there. */
+  togglePause() {
+    const g = this.game;
+    if (!g) return;
+    if (g.paused || g.replaying) {
+      if (g.replaying) g.replaying = false;
+      if (g.paused) g.resume();
+      else g.paused = true;
+    } else g.paused = true;
+    $('game').focus();
+  }
+
+  private bindTimelineTrack() {
+    const track = $('tl-track');
+    let dragging = false;
+    const seekTo = (clientX: number) => {
+      const g = this.game;
+      if (!g) return;
+      const r = track.getBoundingClientRect();
+      const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      const tl = g.timeline;
+      g.replaying = false;
+      g.seek(tl.start + f * (tl.end - tl.start));
+    };
+    track.onpointerdown = (e) => {
+      dragging = true;
+      track.setPointerCapture(e.pointerId);
+      seekTo(e.clientX);
+    };
+    track.onpointermove = (e) => {
+      if (dragging) seekTo(e.clientX);
+    };
+    track.onpointerup = (e) => {
+      dragging = false;
+      track.releasePointerCapture(e.pointerId);
+      $('game').focus();
+    };
+  }
+
+  private timelineRaf = 0;
+  private updateTimeline = () => {
+    const g = this.game;
+    if (!g) return;
+    const tl = g.timeline;
+    const span = Math.max(1, tl.end - tl.start);
+    const f = (g.world.tick - tl.start) / span;
+    $('tl-fill').style.width = `${Math.max(0, Math.min(1, f)) * 100}%`;
+    $('tl-head').style.left = `${Math.max(0, Math.min(1, f)) * 100}%`;
+    const past = g.inPast;
+    $('timeline').classList.toggle('past', past);
+    const secs = (t: number) => `${(t / 60).toFixed(2)} s`;
+    const label = g.replaying
+      ? `Replaying ${secs(g.world.tick)}`
+      : g.paused
+        ? past
+          ? `Rewound to ${secs(g.world.tick)} of ${secs(tl.end)}`
+          : `Paused at ${secs(g.world.tick)}`
+        : `Live · ${secs(tl.end - tl.start)} recorded`;
+    $('tl-label').textContent = label;
+    $('tl-toggle').textContent = g.paused || g.replaying ? '▶' : '⏸';
+    $('tl-toggle').title = g.paused && past ? 'Continue playing from here: what happened after this is discarded (F8)' : 'Pause / resume (F8)';
+    $('tl-replay').hidden = !(g.paused && past);
+    this.timelineRaf = requestAnimationFrame(this.updateTimeline);
+  };
 
   /** Tell the player (gently) when some events were skipped because they have problems. */
   private showPlayProblems(game: Game) {
@@ -407,7 +482,11 @@ export class App {
       if (e.code === 'Escape') this.stopPlay();
       else if (e.code === 'F8') {
         e.preventDefault();
-        this.game.paused = !this.game.paused;
+        this.togglePause();
+      } else if ((e.code === 'Comma' || e.code === 'Period') && (this.game.paused || this.game.replaying)) {
+        e.preventDefault();
+        this.game.replaying = false;
+        this.game.stepFrame((e.code === 'Comma' ? -1 : 1) * (e.shiftKey ? 10 : 1));
       } else if (e.code === 'F3') {
         e.preventDefault();
         this.setStatsVisible(!this.statsVisible);

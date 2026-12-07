@@ -42,6 +42,8 @@ export function exprEnv(bundle: ProjectBundle, self?: ObjectFile): ExprEnv {
  */
 export class EventRunner {
   readonly problems: EventProblem[] = [];
+  /** Persistent state of stateful conditions, by condition id (see CompileInfo.state). */
+  private memory = new Map<string, unknown>();
   private items: CompiledItem[];
   private sol = new Map<string, Instance[]>();
   private ctx: EventContext;
@@ -184,7 +186,36 @@ export class EventRunner {
     }
     const params = this.compileParams(def.params, c, object, eventNumber);
     if (!params) return null;
-    return def.compile(params, { object, env: exprEnv(this.world.bundle, object), world: this.world });
+    return def.compile(params, this.info(c.id, object));
+  }
+
+  private info(id: string, object: ObjectFile | undefined) {
+    const memory = this.memory;
+    return {
+      object,
+      env: exprEnv(this.world.bundle, object),
+      world: this.world,
+      state<T>(init: () => T) {
+        return () => {
+          let v = memory.get(id) as T | undefined;
+          if (v === undefined) {
+            v = init();
+            memory.set(id, v);
+          }
+          return v;
+        };
+      },
+    };
+  }
+
+  /** Snapshot of the runner's persistent state (for rewind). */
+  saveState(): Map<string, unknown> {
+    return structuredClone(this.memory);
+  }
+
+  loadState(state: Map<string, unknown>) {
+    this.memory.clear();
+    for (const [k, v] of structuredClone(state)) this.memory.set(k, v);
   }
 
   private compileAction(a: ActionData, eventNumber: number): ActionFn | null {
@@ -201,7 +232,7 @@ export class EventRunner {
     }
     const params = this.compileParams(def.params, a, object, eventNumber);
     if (!params) return null;
-    return def.compile(params, { object, env: exprEnv(this.world.bundle, object), world: this.world });
+    return def.compile(params, this.info(a.id, object));
   }
 
   /** Run the sheet once (one logic tick). */

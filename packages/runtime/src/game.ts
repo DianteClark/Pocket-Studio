@@ -5,6 +5,7 @@ import { DEG } from './math.js';
 import { Renderer, type Texture } from './renderer.js';
 import { drawObject, loadProjectTextures, TextRenderer, type DrawAssets } from './sprites.js';
 import { initialGlobals, World } from './world.js';
+import { Timeline } from './rewind.js';
 import type { VarValue } from '@pocket-studio/format';
 
 export interface GameOptions {
@@ -46,6 +47,12 @@ export class Game {
   paused = false;
   /** Global variables: survive scene changes and "Restart scene", reset by restart(). */
   globals: Map<string, VarValue>;
+  /** Recording of recent play, for rewind (see rewind.ts). */
+  readonly timeline = new Timeline();
+  /** Record play for rewind. On by default in the editor; exported games can switch it off. */
+  recording = true;
+  /** Playing back recorded input (after a rewind) instead of reading the keyboard. */
+  replaying = false;
 
   private textures = new Map<string, Texture>();
   private assets: DrawAssets;
@@ -116,6 +123,8 @@ export class Game {
     await loadProjectTextures(this.renderer, Object.values(bundle.objects), this.opts.assetUrl, this.textures);
     this.bundle = bundle;
     this.world.hotReload(bundle);
+    // Snapshots of the future were made with the old project.
+    this.timeline.dropKeyframesAfter(this.world.tick);
   }
 
   /**
@@ -141,14 +150,75 @@ export class Game {
     this.globals = initialGlobals(this.bundle);
     this.world = this.createWorld(sceneId);
     this.loop.reset();
+    this.timeline.clear();
   }
 
   /** Advance one logic tick, including any scene change events asked for. */
   step() {
+    if (this.replaying) {
+      const rec = this.timeline.inputAt(this.world.tick);
+      if (!rec) {
+        // Reached the end of the recording: stop there, paused.
+        this.replaying = false;
+        this.paused = true;
+        return;
+      }
+      this.timeline.rekey(this.world);
+      this.input.replay(rec);
+      this.world.step(this.loop.step);
+      return;
+    }
     this.input.update();
+    if (this.recording) this.timeline.record(this.world, this.input.current);
     this.world.step(this.loop.step);
     const p = this.world.pendingScene;
-    if (p) this.world = this.createWorld(p.scene ?? this.world.scene.id);
+    if (p) {
+      this.world = this.createWorld(p.scene ?? this.world.scene.id);
+      // Rewind stays within one run of a scene.
+      this.timeline.clear();
+    }
+  }
+
+  // ------------------------------------------------------------------ rewind
+
+  /** Pause and jump to the start of a recorded tick. Returns the tick reached. */
+  seek(tick: number): number {
+    this.paused = true;
+    return this.timeline.seek(this.world, this.input, tick, () => this.world.step(this.loop.step));
+  }
+
+  /** While paused: move one tick forward (replaying if it's recorded) or back. */
+  stepFrame(delta: number) {
+    this.paused = true;
+    const target = this.world.tick + delta;
+    if (target <= this.timeline.end) {
+      this.seek(target);
+      return;
+    }
+    for (let i = 0; i < delta; i++) this.step();
+  }
+
+  /** Continue playing from the current (possibly rewound) moment; the old future is discarded. */
+  resume() {
+    this.replaying = false;
+    this.timeline.truncate(this.world.tick);
+    this.input.update();
+    this.paused = false;
+  }
+
+  /**
+   * Play the recorded inputs again from the current moment, with the project
+   * as it is now: rewind, tweak something, and watch the same attempt replay.
+   */
+  replay() {
+    this.timeline.dropKeyframesAfter(this.world.tick);
+    this.replaying = this.world.tick < this.timeline.end;
+    this.paused = !this.replaying;
+  }
+
+  /** True when showing a moment in the past (paused after a rewind, or replaying). */
+  get inPast(): boolean {
+    return this.world.tick < this.timeline.end;
   }
 
   /** One display frame: run however many logic ticks are due, then draw. */

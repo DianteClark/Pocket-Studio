@@ -51,6 +51,17 @@
         <div id="play-problems" class="play-problems" hidden></div>
         <canvas id="game" tabindex="0" aria-label="Game preview" hidden></canvas>
         <div id="stats" class="stats" hidden></div>
+        <div id="timeline" class="timeline play-only" aria-label="Rewind timeline">
+          <button id="tl-toggle" class="btn icon small" title="Pause / resume (F8)">⏸</button>
+          <button id="tl-back" class="btn icon small" title="Back one frame (, — hold Shift for 10)">⏮</button>
+          <button id="tl-fwd" class="btn icon small" title="Forward one frame (. — hold Shift for 10)">⏭</button>
+          <div id="tl-track" class="tl-track" title="Drag to rewind">
+            <div id="tl-fill" class="tl-fill"></div>
+            <div id="tl-head" class="tl-head"></div>
+          </div>
+          <span id="tl-label" class="tl-label mono"></span>
+          <button id="tl-replay" class="btn small" title="Play the recorded moves again from here, with your latest changes" hidden>⟳ Replay</button>
+        </div>
         <div id="hint" class="hint gone">Arrow keys or WASD to move · Space to jump · Esc to stop</div>
         <div class="zoom-controls edit-only">
           <button id="zoom-out" class="btn icon small" title="Zoom out (−)">−</button>

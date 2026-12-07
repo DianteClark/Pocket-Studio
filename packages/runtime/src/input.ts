@@ -60,6 +60,23 @@ export class Input {
     this.tapped.clear();
   }
 
+  /** Actions held this tick (what a recording stores). */
+  get current(): string[] {
+    return [...this.now];
+  }
+
+  /** Replay a recorded tick instead of reading the keyboard (rewind / replays). */
+  replay(actions: readonly string[]) {
+    [this.prev, this.now] = [this.now, this.prev];
+    this.now.clear();
+    for (const a of actions) this.now.add(a);
+  }
+
+  /** Set the held actions without advancing (so "pressed" works right after a seek). */
+  restoreCurrent(actions: readonly string[]) {
+    this.now = new Set(actions);
+  }
+
   isDown(action: string): boolean {
     return this.now.has(action);
   }

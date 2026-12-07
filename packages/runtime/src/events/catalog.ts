@@ -80,6 +80,12 @@ export interface CompileInfo {
   object?: ObjectFile;
   env: ExprEnv;
   world: World;
+  /**
+   * Persistent state for this condition/action (e.g. "which pairs were touching
+   * last tick"). Kept by the runner so rewind can save and restore it; never
+   * keep such state in closure variables.
+   */
+  state<T>(init: () => T): () => T;
 }
 
 /** Parameters after compiling: expressions become closures, other values stay as they are. */
@@ -181,13 +187,14 @@ export const CONDITIONS: ConditionDef[] = [
     display: 'Every {seconds} seconds',
     params: [{ id: 'seconds', name: 'Seconds', type: 'number', default: 1 }],
     trigger: true,
-    compile: (p) => {
-      let next = -1;
+    compile: (p, info) => {
+      const mem = info.state(() => ({ next: -1 }));
       return (ctx) => {
+        const m = mem();
         const now = ctx.world.tick / 60;
-        if (next < 0 || ctx.world.tick === 0) next = now;
-        if (now + 1e-9 >= next) {
-          next = now + Math.max(1 / 60, toNumber(ex(p, 'seconds')(ctx)));
+        if (m.next < 0 || ctx.world.tick === 0) m.next = now;
+        if (now + 1e-9 >= m.next) {
+          m.next = now + Math.max(1 / 60, toNumber(ex(p, 'seconds')(ctx)));
           return true;
         }
         return false;
@@ -283,14 +290,15 @@ export const CONDITIONS: ConditionDef[] = [
       const self = info.object!.id;
       const other = str(p, 'other');
       // Pairs touching last tick, so only new contacts fire.
-      let before = new Set<string>();
-      let lastTick = -1;
+      const mem = info.state(() => ({ before: new Set<string>(), lastTick: -1 }));
       return (ctx) => {
+        const m = mem();
+        const before = m.before;
         const now = new Set<string>();
         const hitsA = new Set<Instance>();
         const hitsB = new Set<Instance>();
         const all = ctx.world.instancesOf(other);
-        const fresh = ctx.world.tick !== lastTick;
+        const fresh = ctx.world.tick !== m.lastTick;
         for (const a of ctx.picked(self)) {
           for (const b of all) {
             if (!touching(a, b)) continue;
@@ -304,8 +312,8 @@ export const CONDITIONS: ConditionDef[] = [
         }
         // Remember contacts once per tick (the same event can be re-evaluated in sub-events).
         if (fresh) {
-          before = now;
-          lastTick = ctx.world.tick;
+          m.before = now;
+          m.lastTick = ctx.world.tick;
         }
         ctx.pick(self, [...hitsA]);
         ctx.pick(other, ctx.picked(other).filter((b) => hitsB.has(b)));

@@ -664,7 +664,7 @@ body.playing:not(.split) .zoom-controls {
 .hint {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: 62px;
   transform: translateX(-50%);
   padding: 6px 12px;
   border-radius: 999px;
@@ -1477,4 +1477,75 @@ body:not(.playing) .hint,
   white-space: nowrap;
   color: var(--muted);
   font-size: 12px;
+}
+
+
+/* ---------------------------------------------------------------- rewind timeline */
+
+.timeline {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(20, 20, 28, 0.88);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(6px);
+}
+
+body.playing.split .timeline {
+  left: calc(50% + 10px);
+}
+
+.tl-track {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  margin: 0 6px;
+  border-radius: 6px;
+  background: var(--stage);
+  border: 1px solid var(--border);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tl-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 5px;
+  background: rgba(108, 140, 255, 0.22);
+}
+
+.tl-head {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--accent-2);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4);
+}
+
+.timeline.past .tl-head {
+  background: #ffcf5c;
+}
+
+.timeline.past .tl-fill {
+  background: linear-gradient(90deg, rgba(108, 140, 255, 0.22), rgba(255, 207, 92, 0.18));
+}
+
+.tl-label {
+  min-width: 150px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
