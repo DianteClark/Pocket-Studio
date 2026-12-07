@@ -1,0 +1,11 @@
+{
+  "behaviors": [],
+  "color": "#2b2d42",
+  "height": 20,
+  "id": "ground",
+  "kind": "box",
+  "name": "Ground",
+  "originX": 0,
+  "originY": 0,
+  "width": 320
+}

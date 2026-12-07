@@ -1,0 +1,23 @@
+{
+  "name": "@pocket-studio/editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Pocket Studio desktop editor (Electron).",
+  "main": "dist/main/main.cjs",
+  "scripts": {
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner && node build-main.mjs",
+    "preview": "vite preview --configLoader runner",
+    "electron": "npm run build && electron ."
+  },
+  "dependencies": {
+    "@pocket-studio/format": "0.1.0",
+    "@pocket-studio/runtime": "0.1.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "esbuild": "^0.28.2"
+  }
+}

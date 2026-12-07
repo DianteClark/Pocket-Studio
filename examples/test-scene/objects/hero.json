@@ -1,0 +1,45 @@
+{
+  "animations": {
+    "idle": {
+      "fps": 3,
+      "frames": [
+        0,
+        1
+      ],
+      "loop": true
+    },
+    "walk": {
+      "fps": 10,
+      "frames": [
+        2,
+        0,
+        3,
+        0
+      ],
+      "loop": true
+    }
+  },
+  "behaviors": [
+    {
+      "props": {
+        "idleAnimation": "idle",
+        "speed": 90,
+        "walkAnimation": "walk"
+      },
+      "type": "eightDirection"
+    },
+    {
+      "props": {},
+      "type": "stayInScene"
+    }
+  ],
+  "defaultAnimation": "idle",
+  "frameHeight": 16,
+  "frameWidth": 16,
+  "id": "hero",
+  "image": "art/hero.png",
+  "kind": "sprite",
+  "name": "Hero",
+  "originX": 0.5,
+  "originY": 1
+}

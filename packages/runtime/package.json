@@ -1,0 +1,14 @@
+{
+  "name": "@pocket-studio/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Pocket Studio engine core: game loop, scenes, behaviors, input and WebGL2 renderer. Shared by the editor preview and exported games.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pocket-studio/format": "0.1.0"
+  }
+}

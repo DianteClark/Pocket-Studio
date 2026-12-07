@@ -14,6 +14,26 @@ An offline, all-in-one 2D game engine. Open it, and get a character moving on sc
 
 The full plan lives in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Try it
+
+Requires Node.js 20 or newer.
+
+```
+npm install
+npm run editor     # launch the desktop app with the example project
+npm run dev        # or: run the editor UI in your browser at http://localhost:5173
+```
+
+Move the hero with the arrow keys or WASD. **F3** shows performance stats, **F5** restarts, **F8** pauses, and **+1,000** adds a thousand bouncing sprites to stress-test the engine.
+
+## Develop
+
+```
+npm test           # unit tests
+npm run typecheck
+npm run test:e2e   # builds the UI and checks it in real Chromium (screenshots in test-results/)
+```
+
 ## License
 
 [MIT](LICENSE)

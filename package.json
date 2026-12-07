@@ -1,0 +1,31 @@
+{
+  "name": "pocket-studio-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @pocket-studio/editor",
+    "editor": "npm run electron -w @pocket-studio/editor",
+    "build": "npm run build -w @pocket-studio/editor",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "node scripts/smoke-test.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "gen:example-art": "node scripts/gen-example-art.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "playwright-core": "1.63",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

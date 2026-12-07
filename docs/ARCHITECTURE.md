@@ -1,0 +1,75 @@
+# Pocket Studio architecture
+
+An offline, all-in-one 2D game engine where someone gets a character moving on screen within 30 seconds of opening it, and every tool (art, maps, sound, music, logic) feeds the running game live. Version 1 is 2D only.
+
+## Principles
+
+1. **Moving on screen beats configuring.** Any step between an idea and seeing it run needs a strong reason.
+2. **One project, one world.** Art, maps, sound, music and logic share one project and one undo history.
+3. **The game is always running.** The editor and the game share one engine core; changes apply live.
+4. **Readable at 50 lines and at 5,000.** The logic system has to scale.
+5. **Show why, not just what.** The engine explains its own behaviour (the "why didn't it fire?" debugger).
+6. **Offline first.** Online services are optional extras.
+7. **Your files, your format.** Plain text files in a normal folder, Git-friendly.
+8. **Escape hatch, never a requirement.** TypeScript is available, never needed.
+
+## Shape of the system
+
+```
+ Editor app (Electron)
+   scene editor · events + state machines · debugger + rewind · data/UI editor
+   pixel + animation · map editor · sound designer · music studio
+            │ live edits, no restart
+            ▼
+ Engine core (packages/runtime) ── shared ──┐
+   scenes · objects · behaviors · events     │
+   renderer · physics · audio · input        │
+     ▲              │                        │
+     │ loads        │ previews               │ exports
+ Project folder   Live preview          Exported game
+ (packages/format) (in the editor)      (core + project, no editor)
+```
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| App shell | Electron (same Chromium everywhere, so graphics and audio match across OSes) |
+| Language | TypeScript, strict |
+| Rendering | Custom WebGL2 sprite batcher; pixel-art mode renders at logical resolution then integer-scales |
+| Audio | Web Audio + AudioWorklets (Milestone 4) |
+| Physics | Hand-tuned character movement; Box2D (WASM) for rigid bodies later |
+| Builds | Vite (UI), esbuild (Electron main) |
+| Tests | Vitest (logic), real-Chromium smoke test, Electron self-test |
+
+## Project format (version 1)
+
+```
+MyGame/
+  project.json        name, resolution, start scene, pixel-art mode, colours
+  scenes/*.json       one per scene: layers → placed instances
+  objects/*.json      one per object type: sprite sheet + animations, or a placeholder box; behaviors; variables
+  art/, audio/ …      assets, referenced by project-relative path
+  .engine/            caches; safe to delete, ignored by Git
+```
+
+Stable ids for everything, sorted pretty-printed JSON, a format version with automatic migrations, and validation that reports every problem with file, path and a plain-language message.
+
+## Runtime
+
+- Fixed 60 Hz logic with interpolated rendering; deterministic (seeded RNG), which rewind and replays will rely on.
+- Scenes → layers → instances. Object types are sprites (sprite sheets with named animations) or boxes (placeholders).
+- Behaviors add abilities. Built in so far: `bounce`, `rotate`, `eightDirection`, `stayInScene`.
+- Input is mapped to named actions (`left`, `jump`) and latched once per tick.
+- Budgets: 5,000 moving sprites at 60 fps on a mid-range laptop; under 1 MB of engine code in a web export before assets (currently ~21 KB including the editor UI).
+
+## Milestones
+
+| | Milestone | Playable result |
+| --- | --- | --- |
+| M1 | Foundation: repo, format, runtime core, Electron shell | Test scene of sprites moving at 60 fps, loaded from a project folder |
+| M2 | First playable editor: scene editor, event sheets, platformer/top-down behaviors, live editing | A starter platformer with a character moving within 30 s of a new project |
+| M3 | Debugger, state machines, rewind | The "why didn't it fire?" inspector on real games |
+| M4 | Maps and audio: tilemap editor, sound designer, music studio | Full levels with sound and music, edited while the game runs |
+| M5 | Art tools: pixel + animation editor, paint mode, asset browser | A game whose every asset was made inside the engine |
+| M6 | Content, polish, export: data/dialogue, UI designer, game-feel presets, exporters | A finished game shipped to players |

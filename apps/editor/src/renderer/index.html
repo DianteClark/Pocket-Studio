@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' ps-asset: data: blob:; media-src 'self' ps-asset: blob:; connect-src 'self' ps-asset: ws:; style-src 'self' 'unsafe-inline'" />
+    <title>Pocket Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="brand"><span class="logo" aria-hidden="true"></span>Pocket Studio</div>
+      <button id="open" class="btn" title="Open a project folder (Ctrl+O)">Open…</button>
+      <div class="project" id="project-name">Loading…</div>
+      <div class="spacer"></div>
+      <div class="group">
+        <button id="play" class="btn primary" title="Pause / resume (F8)">Pause</button>
+        <button id="restart" class="btn" title="Restart the scene (F5)">Restart</button>
+      </div>
+      <div class="group">
+        <button id="stress" class="btn" title="Spawn 1,000 more blobs to test performance">+1,000</button>
+        <button id="stats-toggle" class="btn" title="Show / hide performance stats (F3)">Stats</button>
+      </div>
+    </header>
+    <main class="stage">
+      <canvas id="game" tabindex="0" aria-label="Game preview"></canvas>
+      <div id="stats" class="stats" hidden></div>
+      <div id="hint" class="hint">Arrow keys or WASD to move</div>
+      <section id="error" class="error" hidden>
+        <h2 id="error-title">Couldn't open this project</h2>
+        <p id="error-message"></p>
+        <ul id="error-issues"></ul>
+        <button id="error-open" class="btn primary">Open another project…</button>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
