@@ -2,7 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol } from 'electron';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { resolveInside } from '@pocket-studio/format/node';
+import { resolveInside, writeJsonFile } from '@pocket-studio/format/node';
+import { isWritablePath, type FileWrite } from '../shared/api.js';
 import { loadProjectResponse } from './load.js';
 
 const startedAt = Date.now();
@@ -62,27 +63,33 @@ function createWindow() {
   if (devUrl) void win.loadURL(devUrl);
   else void win.loadFile(join(__dirname, '..', 'renderer', 'index.html'));
 
-  // Automated self-test: PS_SELFTEST=out.png launches, waits for the game to
-  // run, saves a screenshot plus startup timings, then quits.
+  // Automated self-test: PS_SELFTEST=out.png launches, waits for the editor,
+  // saves a screenshot plus startup timings, presses Play, saves out-play.png,
+  // then quits. Exits non-zero if the editor or the game fails to start.
   const selftest = process.env.PS_SELFTEST;
   if (selftest) {
-    win.webContents.once('did-finish-load', async () => {
-      const w = win!;
-      const deadline = Date.now() + 15000;
-      let info: { ok: boolean; firstFrameMs?: number; stats?: unknown } = { ok: false };
+    const poll = async (expr: string, ms: number) => {
+      const deadline = Date.now() + ms;
       while (Date.now() < deadline) {
-        info = await w.webContents.executeJavaScript(
-          `({ ok: !!window.__game && !!window.__firstFrameMs, firstFrameMs: window.__firstFrameMs, stats: window.__game && { ...window.__game.stats } })`,
-        );
-        if (info.ok) break;
+        if (await win!.webContents.executeJavaScript(expr)) return true;
         await new Promise((r) => setTimeout(r, 100));
       }
-      const launchToFirstFrame = Date.now() - startedAt;
-      await new Promise((r) => setTimeout(r, 1500));
-      const stats = await w.webContents.executeJavaScript(`window.__game && { ...window.__game.stats }`);
+      return false;
+    };
+    win.webContents.once('did-finish-load', async () => {
+      const w = win!;
+      const editorOk = await poll('!!(window.__editor && window.__firstFrameMs)', 15000);
+      const launchToEditorMs = Date.now() - startedAt;
+      await new Promise((r) => setTimeout(r, 500));
       writeFileSync(selftest, (await w.webContents.capturePage()).toPNG());
-      console.log(JSON.stringify({ selftest: info.ok ? 'pass' : 'fail', launchToFirstFrameMs: launchToFirstFrame, stats }));
-      app.exit(info.ok ? 0 : 1);
+      await w.webContents.executeJavaScript('window.__editor && window.__editor.startPlay()');
+      const gameOk = await poll('!!(window.__game && window.__game.stats.tick > 30)', 15000);
+      await new Promise((r) => setTimeout(r, 1200));
+      const stats = await w.webContents.executeJavaScript('window.__game && { ...window.__game.stats }');
+      writeFileSync(selftest.replace(/\.png$/, '') + '-play.png', (await w.webContents.capturePage()).toPNG());
+      const ok = editorOk && gameOk;
+      console.log(JSON.stringify({ selftest: ok ? 'pass' : 'fail', editorOk, gameOk, launchToEditorMs, stats }));
+      app.exit(ok ? 0 : 1);
     });
   }
 }
@@ -121,6 +128,15 @@ app.whenReady().then(() => {
       win?.setTitle(`${res.bundle.project.name} — Pocket Studio`);
     }
     return res;
+  });
+
+  ipcMain.handle('project:write', async (_e, writes: unknown) => {
+    if (!projectRoot) throw new Error('No project open');
+    if (!Array.isArray(writes)) throw new Error('Expected a list of files');
+    for (const w of writes as FileWrite[]) {
+      if (typeof w?.path !== 'string' || !isWritablePath(w.path)) throw new Error(`Not allowed to write ${String(w?.path)}`);
+    }
+    for (const w of writes as FileWrite[]) await writeJsonFile(projectRoot, w.path, w.data);
   });
 
   ipcMain.handle('project:initial', () => readSettings().lastProject ?? exampleProject());

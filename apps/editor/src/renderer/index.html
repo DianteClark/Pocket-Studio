@@ -14,26 +14,62 @@
       <button id="open" class="btn" title="Open a project folder (Ctrl+O)">Open…</button>
       <div class="project" id="project-name">Loading…</div>
       <div class="spacer"></div>
-      <div class="group">
-        <button id="play" class="btn primary" title="Pause / resume (F8)">Pause</button>
-        <button id="restart" class="btn" title="Restart the scene (F5)">Restart</button>
+      <div class="group edit-only">
+        <button id="undo" class="btn icon" title="Undo (Ctrl+Z)" disabled>↶</button>
+        <button id="redo" class="btn icon" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
       </div>
-      <div class="group">
-        <button id="stress" class="btn" title="Spawn 1,000 more blobs to test performance">+1,000</button>
-        <button id="stats-toggle" class="btn" title="Show / hide performance stats (F3)">Stats</button>
+      <button id="play" class="btn primary play" title="Play the scene (F5). Esc or F5 to stop.">▶ Play</button>
+      <div class="group edit-only">
+        <button id="snap" class="btn on" title="Snap to grid (G)">Grid 16</button>
       </div>
+      <div class="spacer"></div>
+      <span id="save-status" class="save-status"></span>
+      <button id="stats-toggle" class="btn" title="Show / hide performance stats while playing (F3)">Stats</button>
     </header>
-    <main class="stage">
-      <canvas id="game" tabindex="0" aria-label="Game preview"></canvas>
-      <div id="stats" class="stats" hidden></div>
-      <div id="hint" class="hint">Arrow keys or WASD to move · Space to jump</div>
-      <section id="error" class="error" hidden>
-        <h2 id="error-title">Couldn't open this project</h2>
-        <p id="error-message"></p>
-        <ul id="error-issues"></ul>
-        <button id="error-open" class="btn primary">Open another project…</button>
-      </section>
+
+    <main class="workspace">
+      <aside class="sidebar left">
+        <section class="panel">
+          <h2>Objects</h2>
+          <div id="palette"></div>
+        </section>
+        <section class="panel">
+          <h2>Layers</h2>
+          <div id="layers"></div>
+        </section>
+      </aside>
+
+      <div class="stage" id="stage">
+        <canvas id="game" tabindex="0" aria-label="Game preview" hidden></canvas>
+        <div id="stats" class="stats" hidden></div>
+        <div id="hint" class="hint gone">Arrow keys or WASD to move · Space to jump · Esc to stop</div>
+        <div class="zoom-controls edit-only">
+          <button id="zoom-out" class="btn icon small" title="Zoom out (−)">−</button>
+          <button id="zoom-fit" class="btn small" title="Show the whole scene (0)">Fit</button>
+          <button id="zoom-in" class="btn icon small" title="Zoom in (+)">+</button>
+        </div>
+        <section id="error" class="error" hidden>
+          <h2 id="error-title">Couldn't open this project</h2>
+          <p id="error-message"></p>
+          <ul id="error-issues"></ul>
+          <button id="error-open" class="btn primary">Open another project…</button>
+        </section>
+      </div>
+
+      <aside class="sidebar right">
+        <section class="panel">
+          <div id="inspector"></div>
+        </section>
+      </aside>
     </main>
+
+    <footer class="statusbar">
+      <span id="status-tool"></span>
+      <span id="status-sel"></span>
+      <span class="spacer"></span>
+      <span id="status-pos" class="mono"></span>
+      <span id="status-zoom" class="mono"></span>
+    </footer>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

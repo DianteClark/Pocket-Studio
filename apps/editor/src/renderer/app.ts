@@ -1,0 +1,362 @@
+import { Game } from '@pocket-studio/runtime';
+import type { FileWrite, LoadResponse } from '../shared/api.js';
+import { ProjectDoc } from './editor/document.js';
+import { Inspector, LayersPanel, ObjectPalette } from './editor/panels.js';
+import { SceneView } from './editor/scene-view.js';
+
+export interface Host {
+  assetUrl(path: string): string;
+  writeFiles(writes: FileWrite[]): Promise<void>;
+}
+
+type LoadedProject = Extract<LoadResponse, { ok: true }>;
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/**
+ * The editor for one open project: scene view, panels, toolbar, shortcuts,
+ * autosave, and Play mode (which runs the in-memory project, unsaved edits
+ * included, with the real engine).
+ */
+export class App {
+  readonly doc: ProjectDoc;
+  readonly view: SceneView;
+  private palette: ObjectPalette;
+  private layers: LayersPanel;
+  private inspector: Inspector;
+  private game: Game | null = null;
+  private saveTimer = 0;
+  private saving: Promise<void> | null = null;
+  private saveError: string | null = null;
+  private statsVisible = false;
+  private statsTimer = 0;
+  private disposers: (() => void)[] = [];
+
+  constructor(
+    res: LoadedProject,
+    private host: Host,
+  ) {
+    this.doc = new ProjectDoc(res.bundle, res.files);
+    this.view = new SceneView(this.doc, host.assetUrl);
+    $('stage').prepend(this.view.el);
+
+    this.palette = new ObjectPalette(this.doc, this.view, host.assetUrl);
+    this.layers = new LayersPanel(this.doc, this.view);
+    this.inspector = new Inspector(this.doc, this.view, () => this.layers.render());
+    $('palette').replaceChildren(this.palette.el);
+    $('layers').replaceChildren(this.layers.el);
+    $('inspector').replaceChildren(this.inspector.el);
+
+    this.view.onStatus = (s) => {
+      $('status-pos').textContent = s.x === null ? '' : `${s.x}, ${s.y}`;
+      $('status-zoom').textContent = `${Math.round(s.zoom * 100)}%`;
+    };
+    this.view.onToolChange = () => {
+      this.palette.sync();
+      this.updateStatus();
+    };
+
+    this.disposers.push(
+      this.doc.onChange((kind) => {
+        if (kind !== 'saved') {
+          this.inspector.render();
+          if (kind === 'data') {
+            this.layers.render();
+            this.scheduleSave();
+          }
+        }
+        this.updateStatus();
+      }),
+    );
+
+    const onKey = (e: KeyboardEvent) => this.onKey(e);
+    window.addEventListener('keydown', onKey);
+    this.disposers.push(() => window.removeEventListener('keydown', onKey));
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (this.doc.dirty.size) {
+        void this.saveNow();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    this.disposers.push(() => window.removeEventListener('beforeunload', beforeUnload));
+
+    this.bindToolbar();
+    this.updateStatus();
+    // Debug/test hook.
+    (window as unknown as { __editor: App }).__editor = this;
+  }
+
+  async start() {
+    await this.view.load();
+    // Wait a frame for layout so the view knows its size before framing the scene.
+    await new Promise((r) => requestAnimationFrame(r));
+    this.view.frameScene();
+    this.view.el.focus();
+  }
+
+  async dispose() {
+    this.stopPlay();
+    await this.saveNow();
+    for (const d of this.disposers) d();
+    this.view.destroy();
+  }
+
+  // ------------------------------------------------------------------ toolbar
+
+  private bindToolbar() {
+    const on = (id: string, fn: () => void) => {
+      const el = $(id);
+      el.onclick = fn;
+      this.disposers.push(() => (el.onclick = null));
+    };
+    on('play', () => (this.game ? this.stopPlay() : void this.startPlay()));
+    on('undo', () => this.doc.undo());
+    on('redo', () => this.doc.redo());
+    on('snap', () => this.toggleSnap());
+    on('stats-toggle', () => this.setStatsVisible(!this.statsVisible));
+    on('zoom-in', () => this.view.zoomBy(1));
+    on('zoom-out', () => this.view.zoomBy(-1));
+    on('zoom-fit', () => this.view.fitScene());
+  }
+
+  private toggleSnap() {
+    this.view.snap = !this.view.snap;
+    this.updateStatus();
+  }
+
+  private updateStatus() {
+    const playing = !!this.game;
+    const d = this.doc;
+    const undo = $<HTMLButtonElement>('undo');
+    const redo = $<HTMLButtonElement>('redo');
+    undo.disabled = playing || !d.canUndo;
+    redo.disabled = playing || !d.canRedo;
+    undo.title = d.undoLabel ? `Undo ${d.undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
+    redo.title = d.redoLabel ? `Redo ${d.redoLabel} (Ctrl+Shift+Z)` : 'Redo (Ctrl+Shift+Z)';
+    const snap = $('snap');
+    snap.classList.toggle('on', this.view.snap);
+    snap.textContent = `Grid ${this.view.grid}`;
+    snap.title = this.view.snap ? 'Snapping to grid (G to turn off, hold Alt to ignore)' : 'Not snapping (G to turn on)';
+
+    const t = this.view.tool;
+    const layer = d.layer(this.view.activeLayer)?.name ?? '';
+    $('status-tool').textContent =
+      t.kind === 'paint' ? `Painting ${d.bundle.objects[t.objectId]?.name ?? t.objectId} on “${layer}”` : 'Select';
+    $('status-sel').textContent = d.selection.size ? `${d.selection.size} selected` : '';
+
+    const s = $('save-status');
+    if (this.saveError) {
+      s.textContent = 'Couldn’t save';
+      s.title = this.saveError;
+      s.className = 'save-status error';
+    } else if (this.saving) {
+      s.textContent = 'Saving…';
+      s.className = 'save-status';
+    } else if (d.dirty.size) {
+      s.textContent = 'Unsaved changes';
+      s.className = 'save-status';
+    } else {
+      s.textContent = 'All changes saved';
+      s.title = '';
+      s.className = 'save-status saved';
+    }
+  }
+
+  // ------------------------------------------------------------------ saving
+
+  private scheduleSave() {
+    clearTimeout(this.saveTimer);
+    if (!this.doc.dirty.size || this.doc.inProgress) return;
+    this.saveTimer = window.setTimeout(() => void this.saveNow(), 600);
+  }
+
+  /** Write every changed file now. Safe to call repeatedly. */
+  async saveNow(): Promise<void> {
+    clearTimeout(this.saveTimer);
+    if (this.saving) await this.saving;
+    const writes = this.doc.pendingWrites();
+    if (!writes.length) return;
+    // Snapshot the data being written, so edits made while saving stay dirty.
+    const snapshot = writes.map((w) => ({ path: w.path, data: structuredClone(w.data) }));
+    const before = new Map(snapshot.map((w) => [w.path, JSON.stringify(w.data)]));
+    this.saving = (async () => {
+      try {
+        await this.host.writeFiles(snapshot);
+        this.saveError = null;
+        const unchanged = this.doc.pendingWrites().filter((w) => JSON.stringify(w.data) === before.get(w.path));
+        this.doc.markSaved(unchanged.map((w) => w.path));
+      } catch (e) {
+        this.saveError = (e as Error).message;
+      }
+    })();
+    this.updateStatus();
+    await this.saving;
+    this.saving = null;
+    this.updateStatus();
+    if (this.doc.dirty.size && !this.saveError) this.scheduleSave();
+  }
+
+  // ------------------------------------------------------------------ play mode
+
+  async startPlay() {
+    if (this.game) return;
+    if (this.doc.inProgress) this.doc.commit();
+    void this.saveNow();
+    document.body.classList.add('playing');
+    const canvas = $<HTMLCanvasElement>('game');
+    canvas.hidden = false;
+    $('play').textContent = '■ Stop';
+    $('play').classList.add('stop');
+    try {
+      const game = new Game({
+        canvas,
+        bundle: structuredClone(this.doc.bundle),
+        assetUrl: this.host.assetUrl,
+        inputTarget: window,
+        scene: this.doc.sceneId,
+      });
+      this.game = game;
+      (window as unknown as { __game?: Game }).__game = game;
+      await game.load();
+      if (this.game !== game) return; // stopped while loading
+      game.start();
+      canvas.focus();
+      $('hint').classList.remove('gone');
+      window.addEventListener('keydown', () => $('hint').classList.add('gone'), { once: true });
+      this.setStatsVisible(this.statsVisible);
+    } catch (e) {
+      this.stopPlay();
+      alert(`Couldn't start the game: ${(e as Error).message}`);
+    }
+    this.updateStatus();
+  }
+
+  stopPlay() {
+    if (!this.game) return;
+    this.game.dispose();
+    this.game = null;
+    (window as unknown as { __game?: Game }).__game = undefined;
+    document.body.classList.remove('playing');
+    $('game').hidden = true;
+    $('stats').hidden = true;
+    $('play').textContent = '▶ Play';
+    $('play').classList.remove('stop');
+    clearTimeout(this.statsTimer);
+    this.view.requestDraw();
+    this.view.el.focus();
+    this.updateStatus();
+  }
+
+  get playing() {
+    return !!this.game;
+  }
+
+  private setStatsVisible(v: boolean) {
+    this.statsVisible = v;
+    $('stats-toggle').classList.toggle('on', v);
+    const el = $('stats');
+    el.hidden = !(v && this.game);
+    clearTimeout(this.statsTimer);
+    const tick = () => {
+      const g = this.game;
+      if (!g || !this.statsVisible) return;
+      const s = g.stats;
+      const fpsClass = s.fps >= 58 ? 'good' : s.fps >= 45 ? 'warn' : 'bad';
+      el.innerHTML =
+        `<b class="${fpsClass}">${s.fps}</b> fps<br>` +
+        `logic <b>${s.logicMs.toFixed(2)}</b> ms<br>` +
+        `render <b>${s.renderMs.toFixed(2)}</b> ms<br>` +
+        `objects <b>${s.instances.toLocaleString()}</b><br>` +
+        `sprites drawn <b>${s.quads.toLocaleString()}</b><br>` +
+        `draw calls <b>${s.drawCalls}</b>`;
+      this.statsTimer = window.setTimeout(tick, 250);
+    };
+    tick();
+  }
+
+  // ------------------------------------------------------------------ keyboard
+
+  private onKey(e: KeyboardEvent) {
+    const mod = e.ctrlKey || e.metaKey;
+    const target = e.target as HTMLElement;
+    const typing = target.matches('input, select, textarea');
+
+    if (mod && e.code === 'KeyS') {
+      e.preventDefault();
+      void this.saveNow();
+      return;
+    }
+    if (e.code === 'F5') {
+      e.preventDefault();
+      if (this.game) this.stopPlay();
+      else void this.startPlay();
+      return;
+    }
+
+    if (this.game) {
+      if (e.code === 'Escape') this.stopPlay();
+      else if (e.code === 'F8') {
+        e.preventDefault();
+        this.game.paused = !this.game.paused;
+      } else if (e.code === 'F3') {
+        e.preventDefault();
+        this.setStatsVisible(!this.statsVisible);
+      } else if (e.code === 'KeyR' && mod) {
+        e.preventDefault();
+        this.game.restart();
+      }
+      return;
+    }
+    if (typing) return;
+
+    const d = this.doc;
+    const v = this.view;
+    const handled = () => e.preventDefault();
+
+    if (mod && e.code === 'KeyZ') {
+      handled();
+      if (e.shiftKey) d.redo();
+      else d.undo();
+    } else if (mod && e.code === 'KeyY') {
+      handled();
+      d.redo();
+    } else if (mod && e.code === 'KeyD') {
+      handled();
+      if (d.selection.size) d.edit('Duplicate', () => d.duplicateSelection(v.grid, 0));
+    } else if (mod && e.code === 'KeyA') {
+      handled();
+      const ids = d.scene.layers.filter((l) => !v.hiddenLayers.has(l.id)).flatMap((l) => l.instances.map((i) => i.id));
+      d.setSelection(ids);
+    } else if (e.code === 'Delete' || e.code === 'Backspace') {
+      handled();
+      if (d.selection.size) d.edit('Delete', () => d.removeInstances([...d.selection]));
+    } else if (e.code === 'Escape') {
+      if (v.tool.kind !== 'select') v.setTool({ kind: 'select' });
+      else d.setSelection([]);
+    } else if (e.code.startsWith('Arrow') && d.selection.size) {
+      handled();
+      const step = e.shiftKey ? v.grid : 1;
+      const dx = e.code === 'ArrowLeft' ? -step : e.code === 'ArrowRight' ? step : 0;
+      const dy = e.code === 'ArrowUp' ? -step : e.code === 'ArrowDown' ? step : 0;
+      d.edit('Nudge', () => {
+        for (const { inst } of d.selectedInstances()) {
+          inst.x += dx;
+          inst.y += dy;
+        }
+      });
+    } else if (e.code === 'KeyG' && !mod) {
+      this.toggleSnap();
+    } else if (e.code === 'KeyF' && !mod) {
+      v.centerOnSelection();
+    } else if ((e.key === '=' || e.key === '+') && !mod) {
+      v.zoomBy(1);
+    } else if (e.key === '-' && !mod) {
+      v.zoomBy(-1);
+    } else if (e.key === '0' && !mod) {
+      v.fitScene();
+    } else if (e.key === '1' && !mod) {
+      v.setZoom(1);
+    }
+  }
+}

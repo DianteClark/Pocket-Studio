@@ -6,7 +6,7 @@ import type { LoadResponse } from '../shared/api.js';
 export async function loadProjectResponse(root: string): Promise<LoadResponse> {
   try {
     const r = await loadProject(new NodeFileSource(root));
-    return { ok: true, root, bundle: r.bundle, migrated: r.migrated };
+    return { ok: true, root, bundle: r.bundle, migrated: r.migrated, files: r.files };
   } catch (e) {
     if (e instanceof ProjectLoadError) {
       return { ok: false, root, error: 'This project has problems that need fixing first.', issues: e.issues };

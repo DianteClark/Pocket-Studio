@@ -13,3 +13,12 @@ export {
 export { overlaps, moveX, moveY, isOnGround, type Bounds } from './collision.js';
 export { clampCamera } from './world.js';
 export { Rng, hashString, parseColor, packColor } from './math.js';
+export {
+  drawObject,
+  loadImage,
+  loadProjectTextures,
+  objectSize,
+  restingFrame,
+  hexToPacked,
+  WHITE,
+} from './sprites.js';
