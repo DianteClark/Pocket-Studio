@@ -17,7 +17,19 @@ const sprite = (id, name, image, w, h, anims, def, behaviors = [], origin = [0, 
   animations: anims, defaultAnimation: def, behaviors, ...extra,
 });
 const still = (frame) => ({ frames: [frame], fps: 0, loop: false });
-const layer = (id, name, instances, parallax = 1) => ({ id, name, parallaxX: parallax, parallaxY: parallax, visible: true, instances });
+const layer = (id, name, instances, parallax = 1, tiles) => ({ id, name, parallaxX: parallax, parallaxY: parallax, visible: true, instances, ...(tiles ? { tiles } : {}) });
+/** Tile rows as stored in scene files: numbers separated by spaces, "." for empty, trailing empties dropped. */
+const tileRows = (W, H, at) => {
+  const rows = [];
+  for (let y = 0; y < H; y++) {
+    const t = [];
+    for (let x = 0; x < W; x++) t.push(at(x, y) ?? '.');
+    while (t.length && t[t.length - 1] === '.') t.pop();
+    rows.push(t.join(' '));
+  }
+  while (rows.length && rows[rows.length - 1] === '') rows.pop();
+  return rows;
+};
 
 // =====================================================================
 // Top-down
@@ -32,33 +44,28 @@ const layer = (id, name, instances, parallax = 1) => ({ id, name, parallaxX: par
       { type: 'stayInScene', props: {} },
       { type: 'cameraFollow', props: { smoothing: 8, offsetX: 0, offsetY: 0 } },
     ], [0.5, 0.5]));
-  write(P, 'objects/grass.json', sprite('grass', 'Grass', 'art/floor.png', 16, 16, { grass: still(0) }, 'grass'));
-  write(P, 'objects/path.json', sprite('path', 'Path', 'art/floor.png', 16, 16, { path: still(1) }, 'path'));
-  write(P, 'objects/wall.json', sprite('wall', 'Wall', 'art/wall.png', 16, 16, { wall: still(0) }, 'wall', [{ type: 'solid', props: { oneWay: false } }]));
+  // Floor and walls are tile layers: tile 0 grass, 1 path (floor.png); tile 0 wall, solid (wall.png).
+  write(P, 'tilesets/floor.json', { id: 'floor', name: 'Floor', image: 'art/floor.png', tileWidth: 16, tileHeight: 16, tiles: {} });
+  write(P, 'tilesets/walls.json', { id: 'walls', name: 'Walls', image: 'art/wall.png', tileWidth: 16, tileHeight: 16, tiles: { 0: { solid: 'solid' } } });
   write(P, 'objects/gem.json', sprite('gem', 'Gem', 'art/gem.png', 12, 12, { sparkle: { frames: [0, 1, 2, 3], fps: 6, loop: true } }, 'sparkle', [], [0.5, 0.5]));
   write(P, 'objects/gemText.json', { id: 'gemText', kind: 'text', name: 'GemText', text: 'Gems: 0', width: 180, height: 13, fontSize: 8, color: '#ffffff', shadow: '#1b1b2e', align: 'left', originX: 0, originY: 0, behaviors: [] });
 
-  const ground = [];
-  const walls = [];
   const isPath = (x, y) => y === 10 || x === 15 || (y === 4 && x > 4 && x < 12);
   const isWall = (x, y) =>
     x === 0 || y === 0 || x === W - 1 || y === H - 1 || // border
     (x >= 5 && x <= 11 && (y === 6 || y === 14) && x !== 8) || // a little house
     ((x === 5 || x === 11) && y > 6 && y < 14) ||
     (x >= 19 && x <= 25 && y === 5) || (x === 22 && y >= 13 && y <= 17) || (y === 15 && x >= 19 && x <= 22);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      ground.push({ id: `f${x}-${y}`, object: isPath(x, y) ? 'path' : 'grass', x: x * T, y: y * T });
-      if (isWall(x, y) && !(isPath(x, y) && x !== 0 && y !== 0 && x !== W - 1 && y !== H - 1)) walls.push({ id: `w${x}-${y}`, object: 'wall', x: x * T, y: y * T });
-    }
+  const ground = tileRows(W, H, (x, y) => (isPath(x, y) ? 1 : 0));
+  const walls = tileRows(W, H, (x, y) => (isWall(x, y) && !(isPath(x, y) && x !== 0 && y !== 0 && x !== W - 1 && y !== H - 1) ? 0 : undefined));
   const gems = [[8, 10], [3, 3], [26, 3], [8, 9.5], [24, 16], [17, 17], [27, 10], [2, 17]]
     .filter(([x, y], i, all) => all.findIndex(([a, b]) => a === x && b === y) === i)
     .map(([x, y], i) => ({ id: `gem${i + 1}`, object: 'gem', x: x * T + 8, y: Math.round(y * T) + 8 }));
   write(P, 'scenes/world.json', {
     id: 'world', name: 'World', width: W * T, height: H * T, backgroundColor: '#2d4a2a', eventSheet: 'world-events',
     layers: [
-      layer('ground', 'Ground', ground),
-      layer('walls', 'Walls', walls),
+      layer('ground', 'Ground', [], 1, { tileset: 'floor', rows: ground }),
+      layer('walls', 'Walls', [], 1, { tileset: 'walls', rows: walls }),
       layer('items', 'Items', gems),
       layer('player', 'Player', [{ id: 'explorer1', object: 'explorer', x: 15 * T + 8, y: 10 * T + 8 }]),
       layer('hud', 'HUD', [{ id: 'label', object: 'gemText', x: 8, y: 6 }], 0),

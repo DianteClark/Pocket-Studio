@@ -1,0 +1,8 @@
+{
+  "id": "floor",
+  "image": "art/floor.png",
+  "name": "Floor",
+  "tileHeight": 16,
+  "tileWidth": 16,
+  "tiles": {}
+}

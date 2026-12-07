@@ -107,6 +107,18 @@ describe('loadProject', () => {
     }
   });
 
+  it('every starter loads, and every file in it is in stable form (as the editor would save it)', async () => {
+    for (const name of ['platformer', 'topdown', 'blank']) {
+      const dir = fileURLToPath(new URL(`../../../examples/${name}`, import.meta.url));
+      const { files } = await loadProject(new NodeFileSource(dir));
+      const paths = ['project.json', ...Object.values(files.scenes), ...Object.values(files.objects), ...Object.values(files.events), ...Object.values(files.tilesets)];
+      for (const path of paths) {
+        const text = await readFile(join(dir, path), 'utf8');
+        expect(stableStringify(JSON.parse(text)), `${name}/${path}`).toBe(text);
+      }
+    }
+  });
+
   it('reports every problem at once, with file and path', async () => {
     const files = minimalFiles({
       'scenes/s1.json': {

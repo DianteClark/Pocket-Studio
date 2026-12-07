@@ -96,24 +96,25 @@ export class TilePalette {
   render(force = false) {
     const layer = this.layer;
     const ts = this.tileset;
+    // Switch images first, so the signature below reflects whether the right one is loaded.
+    if (ts && this.imagePath !== ts.image) {
+      const path = ts.image;
+      this.imagePath = path;
+      this.image = null;
+      void loadImage(this.assetUrl(path)).then((img) => {
+        if (this.imagePath !== path) return; // switched again meanwhile
+        this.image = img;
+        this.render();
+      });
+    }
     const t0 = this.view.tool;
-    const sig = JSON.stringify([layer?.id, layer?.name, ts, t0.kind === 'tiles' ? [t0.brush, t0.mode] : null, this.mode, this.collision, !!this.image]);
+    const sig = JSON.stringify([layer?.id, layer?.name, ts, Object.keys(this.doc.bundle.tilesets), t0.kind === 'tiles' ? [t0.brush, t0.mode] : null, this.mode, this.collision, this.image ? this.imagePath : null]);
     if (!force && sig === this.shown) return;
     this.shown = sig;
     const head = h('div', { className: 'tile-head' }, h('h3', {}, 'Tiles'));
     if (!layer || !ts) {
-      const add = h('button', { className: 'btn small', textContent: '+ Tile layer' });
-      add.onclick = () => this.addTileLayer();
-      this.el.replaceChildren(head, h('p', { className: 'panel-hint' }, 'Paint levels from a grid of tiles, with auto-tiling edges.'), add);
+      this.el.replaceChildren(head, h('p', { className: 'panel-hint' }, 'Paint levels from a grid of tiles, with auto-tiling edges.'), this.addRow());
       return;
-    }
-    if (this.imagePath !== ts.image) {
-      this.imagePath = ts.image;
-      this.image = null;
-      void loadImage(this.assetUrl(ts.image)).then((img) => {
-        this.image = img;
-        this.render();
-      });
     }
     const t = this.view.tool;
     const active = t.kind === 'tiles' ? t.brush : null;
@@ -150,7 +151,17 @@ export class TilePalette {
     const hint = this.collision
       ? 'Click a tile: not solid → solid → one-way. Red = solid, yellow line = one-way.'
       : 'Pick a terrain or tile, then paint. Right-drag erases, Alt+click picks up a tile. B / R / F switch tools.';
-    this.el.replaceChildren(head, modes, terrains, grid, h('p', { className: 'panel-hint' }, hint));
+    this.el.replaceChildren(head, modes, terrains, grid, h('p', { className: 'panel-hint' }, hint), this.addRow());
+  }
+
+  /** "+ Tile layer" with a choice of tileset (or a new one). */
+  private addRow(): HTMLElement {
+    const pick = h('select', { className: 'field-input small', title: 'Tileset for the new layer' }) as HTMLSelectElement;
+    for (const t of Object.values(this.doc.bundle.tilesets)) pick.append(h('option', { value: t.id, textContent: t.name }));
+    pick.append(h('option', { value: '__new__', textContent: 'New tileset…' }));
+    const add = h('button', { className: 'btn small', textContent: '+ Tile layer', title: 'Add a tile layer under the selected layer' });
+    add.onclick = () => this.addTileLayer(pick.value);
+    return h('div', { className: 'tile-add' }, add, pick);
   }
 
   private tileGrid(ts: TilesetFile, active: TileBrush | null): HTMLElement {
@@ -226,8 +237,8 @@ export class TilePalette {
   }
 
   /** Add a tile layer under the active layer, using an existing tileset or a new one. */
-  private addTileLayer() {
-    const existing = Object.values(this.doc.bundle.tilesets)[0];
+  private addTileLayer(tilesetId: string) {
+    const existing = this.doc.bundle.tilesets[tilesetId];
     if (existing) {
       this.createLayer(existing);
       return;

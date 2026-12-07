@@ -98,7 +98,7 @@ try {
   const firstFrame = await page.evaluate(() => window.__firstFrameMs);
   check(firstFrame < 2000, `editor ready ${Math.round(firstFrame)} ms after page start (${Date.now() - t0} ms wall)`);
   check((await page.textContent('#project-name')) === 'Platformer Starter', 'project name shown');
-  check((await page.locator('.palette-item').count()) === 7, 'objects palette lists all 7 object types');
+  check((await page.locator('.palette-item').count()) === 5, 'objects palette lists all 5 object types');
   await page.screenshot({ path: 'test-results/01-editor.png' });
 
   // Select the hero by clicking it.
@@ -133,9 +133,9 @@ try {
   await yInput.press('Enter');
   check((await docInst('hero1')).y === 224, 'typing in the inspector moves the object');
 
-  // Paint grass into the sky on the Level layer, as a 4-tile stroke.
+  // Paint planks into the sky on the Level layer, as a 4-cell stroke.
   await page.click('.layer-row[data-layer-id="level"]');
-  await page.click('.palette-item[data-object-id="grass"]');
+  await page.click('.palette-item[data-object-id="plank"]');
   check(await page.evaluate(() => window.__editor.view.tool.kind === 'paint'), 'picking an object switches to painting');
   const countBefore = await page.evaluate(() => window.__editor.doc.layer('level').instances.length);
   const a = await scenePoint(192 + 8, 96 + 8);
@@ -145,7 +145,7 @@ try {
   for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + ((b.x - a.x) * i) / 8, a.y);
   await page.mouse.up();
   const painted = await page.evaluate(() =>
-    window.__editor.doc.layer('level').instances.filter((i) => i.object === 'grass' && i.y === 96).map((i) => i.x).sort((p, q) => p - q),
+    window.__editor.doc.layer('level').instances.filter((i) => i.object === 'plank' && i.y === 96).map((i) => i.x).sort((p, q) => p - q),
   );
   check(JSON.stringify(painted) === '[192,208,224,240]', `painting fills grid cells (${JSON.stringify(painted)})`);
   // Same stroke again must not stack duplicates.
@@ -186,8 +186,8 @@ try {
   const saved = JSON.parse(readFileSync(join(tempProject, 'scenes/level1.json'), 'utf8'));
   const savedHero = saved.layers.find((l) => l.id === 'player').instances.find((i) => i.id === 'hero1');
   check(savedHero.x === moved.x && savedHero.y === 224, `hero position saved to disk (${savedHero.x}, ${savedHero.y})`);
-  const savedGrass = saved.layers.find((l) => l.id === 'level').instances.filter((i) => i.object === 'grass' && i.y === 96);
-  check(savedGrass.length === 1, `painted tiles saved to disk (${savedGrass.length} left after erase + delete)`);
+  const savedPlanks = saved.layers.find((l) => l.id === 'level').instances.filter((i) => i.object === 'plank' && i.y === 96);
+  check(savedPlanks.length === 1, `painted objects saved to disk (${savedPlanks.length} left after erase + delete)`);
   const raw = readFileSync(join(tempProject, 'scenes/level1.json'), 'utf8');
   check(raw.endsWith('\n') && raw.indexOf('"backgroundColor"') < raw.indexOf('"height"'), 'saved file uses sorted, stable JSON');
 
@@ -561,6 +561,100 @@ try {
   await page.screenshot({ path: 'test-results/12-states-live.png' });
   await page.waitForFunction(() => window.__game.world.getInstance('hero1').state === 'playing', null, { timeout: 3000 });
   check(true, 'after 1 s in Dizzy the hero goes back to Playing');
+  await stop();
+
+  // ================================================================ tiles
+  console.log('\nTiles');
+  await page.keyboard.press('Control+1');
+  await page.waitForTimeout(200);
+  const levelRows = () => page.evaluate(() => window.__editor.doc.layer('level').tiles.rows);
+  const cellsOf = (rows, r, c0, c1) => (rows[r] ?? '').split(' ').slice(c0, c1 + 1).join(' ');
+  const dragCells = async (c0, r0, c1, r1, button = 'left') => {
+    const p0 = await scenePoint(c0 * 16 + 8, r0 * 16 + 8);
+    const p1 = await scenePoint(c1 * 16 + 8, r1 * 16 + 8);
+    await page.mouse.move(p0.x, p0.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(p1.x, p1.y, { steps: 6 });
+    await page.mouse.up({ button });
+  };
+  check((await page.locator('.tile-palette .terrain-item[data-terrain="ground"]').count()) === 1, 'the tile panel offers the Ground terrain');
+  await page.click('.tile-palette .terrain-item[data-terrain="ground"]');
+  check((await page.textContent('#status-tool')).startsWith('Painting Ground'), `picking a terrain switches to tile painting (${await page.textContent('#status-tool')})`);
+
+  // A 3-cell brush stroke in the sky (row 8, columns 20–22): ends and middle get the right edges.
+  await dragCells(20, 8, 22, 8);
+  check(cellsOf(await levelRows(), 8, 20, 22) === '2 10 8', `a terrain stroke picks its edge tiles (${cellsOf(await levelRows(), 8, 20, 22)})`);
+  await page.keyboard.press('Control+z');
+  check(cellsOf(await levelRows(), 8, 20, 22).replace(/[ .]/g, '') === '', 'Ctrl+Z removes the whole stroke');
+  await page.keyboard.press('Control+Shift+z');
+  check(cellsOf(await levelRows(), 8, 20, 22) === '2 10 8', 'Ctrl+Shift+Z puts it back');
+
+  // Rectangle (R): a 2×2 block below it joins up with it.
+  await page.keyboard.press('r');
+  await dragCells(21, 9, 22, 10);
+  const rr = await levelRows();
+  check(cellsOf(rr, 8, 20, 22) === '2 14 12' && cellsOf(rr, 9, 21, 22) === '7 13' && cellsOf(rr, 10, 21, 22) === '3 9', `the rectangle tool paints a block that joins the stroke (${cellsOf(rr, 8, 20, 22)} / ${cellsOf(rr, 9, 21, 22)} / ${cellsOf(rr, 10, 21, 22)})`);
+
+  // Right-click erases a cell; the cells around it fix their edges.
+  await page.keyboard.press('b');
+  await dragCells(22, 9, 22, 9, 'right');
+  const er = await levelRows();
+  // (21,9) keeps ground above and below only; (22,8) and (22,10) keep only their left neighbour.
+  check(cellsOf(er, 9, 21, 22) === '5' && cellsOf(er, 8, 22, 22) === '8' && cellsOf(er, 10, 22, 22) === '8', `erasing fixes the neighbours' edges (${cellsOf(er, 8, 22, 22)} / ${cellsOf(er, 9, 21, 22)} / ${cellsOf(er, 10, 22, 22)})`);
+  await page.screenshot({ path: 'test-results/13-tiles.png' });
+
+  // Alt+click picks up a tile: a decoration tile, then the terrain again.
+  await page.click('.tile-palette .tile-sheet', { position: { x: 4, y: 4 } }); // tile 0
+  await page.keyboard.down('Alt');
+  const pick = await scenePoint(20 * 16 + 8, 8 * 16 + 8);
+  await page.mouse.click(pick.x, pick.y);
+  await page.keyboard.up('Alt');
+  check(await page.evaluate(() => JSON.stringify(window.__editor.view.tool.brush)) === '{"kind":"terrain","terrain":"ground"}', 'Alt+click picks up the terrain under the mouse');
+
+  // Collision: make the grass tuft (tile 16) solid, then undo.
+  await page.click('.tile-modes .btn:has-text("Collision")');
+  const sheet = await page.locator('.tile-palette .tile-sheet').boundingBox();
+  await page.mouse.click(sheet.x + (sheet.width / 4) * 0.5, sheet.y + (sheet.height / 5) * 4.5);
+  check(await page.evaluate(() => window.__editor.doc.bundle.tilesets.ground.tiles['16']?.solid) === 'solid', 'Collision mode: clicking a tile makes it solid');
+  await page.keyboard.press('Control+z');
+  check(await page.evaluate(() => window.__editor.doc.bundle.tilesets.ground.tiles['16']) === undefined, 'and undo puts it back');
+  await page.click('.tile-modes .btn:has-text("Collision")');
+
+  // Saved: the scene's tile rows, and the tileset file as stable JSON.
+  await page.waitForFunction(() => window.__editor.doc.dirty.size === 0, null, { timeout: 5000 });
+  const savedRows = JSON.parse(readFileSync(join(tempProject, 'scenes/level1.json'), 'utf8')).layers.find((l) => l.id === 'level').tiles.rows;
+  check(cellsOf(savedRows, 8, 20, 22) === '2 14 8', `painted tiles are saved in the scene file (${cellsOf(savedRows, 8, 20, 22)})`);
+  const tsRaw = readFileSync(join(tempProject, 'tilesets/ground.json'), 'utf8');
+  check(tsRaw === readFileSync('examples/platformer/tilesets/ground.json', 'utf8'), 'the tileset file is back to how it was after the undo');
+
+  // Paint a wall in front of the hero while the game runs: it blocks him at once.
+  await play();
+  await page.click('#split');
+  await page.waitForTimeout(300);
+  const tag = await page.evaluate(() => (window.__game.world.__tilesTag = 'same-game'));
+  const heroCell = await page.evaluate(() => {
+    const h = window.__game.world.getInstance('hero1');
+    return { c: Math.floor(h.x / 16), r: Math.floor((h.y - 1) / 16) };
+  });
+  const wallC = heroCell.c + 3;
+  // Bring that spot into view in the (half-width) editor.
+  await page.evaluate(() => {
+    window.__editor.doc.setSelection(['hero1']);
+    window.__editor.view.centerOnSelection();
+  });
+  // (Ground is still the brush from the eyedropper above; clicking it again would toggle painting off.)
+  if (!(await page.evaluate(() => window.__editor.view.tool.kind === 'tiles'))) await page.click('.tile-palette .terrain-item[data-terrain="ground"]');
+  await page.keyboard.press('r');
+  await dragCells(wallC, heroCell.r - 1, wallC, heroCell.r);
+  await page.waitForFunction(({ c, r }) => window.__game.world.tileLayer('level').tiles.at(c, r) >= 0, { c: wallC, r: heroCell.r }, { timeout: 3000 });
+  await page.click('#game');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('ArrowRight');
+  const blocked = await page.evaluate(() => window.__game.world.getInstance('hero1').right);
+  check(Math.abs(blocked - wallC * 16) < 0.01, `a wall painted while playing blocks the hero straight away (right edge ${blocked.toFixed(2)}, wall at ${wallC * 16})`);
+  check((await page.evaluate(() => window.__game.world.__tilesTag)) === tag, 'painting tiles live did not restart the game');
+  await page.screenshot({ path: 'test-results/14-tiles-live.png' });
   await stop();
 
   // ================================================================ engine (test scene)

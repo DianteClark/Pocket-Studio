@@ -35,24 +35,6 @@
     "1": {
       "solid": "solid"
     },
-    "10": {
-      "solid": "solid"
-    },
-    "11": {
-      "solid": "solid"
-    },
-    "12": {
-      "solid": "solid"
-    },
-    "13": {
-      "solid": "solid"
-    },
-    "14": {
-      "solid": "solid"
-    },
-    "15": {
-      "solid": "solid"
-    },
     "2": {
       "solid": "solid"
     },
@@ -75,6 +57,24 @@
       "solid": "solid"
     },
     "9": {
+      "solid": "solid"
+    },
+    "10": {
+      "solid": "solid"
+    },
+    "11": {
+      "solid": "solid"
+    },
+    "12": {
+      "solid": "solid"
+    },
+    "13": {
+      "solid": "solid"
+    },
+    "14": {
+      "solid": "solid"
+    },
+    "15": {
       "solid": "solid"
     }
   }

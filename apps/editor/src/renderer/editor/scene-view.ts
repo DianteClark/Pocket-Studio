@@ -716,8 +716,12 @@ export class SceneView {
   }
 }
 
-/** Pick a grid size from the most common tile size in the project (16 if unsure). */
+/** Pick a grid size: the scene's tile size if it has tile layers, else the most common object size (16 if unsure). */
 function guessGrid(doc: ProjectDoc): number {
+  for (const layer of doc.scene.layers) {
+    const ts = layer.tiles && doc.bundle.tilesets[layer.tiles.tileset];
+    if (ts) return ts.tileWidth;
+  }
   const counts = new Map<number, number>();
   for (const layer of doc.scene.layers)
     for (const inst of layer.instances) {

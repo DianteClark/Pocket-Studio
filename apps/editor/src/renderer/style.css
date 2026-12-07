@@ -2294,3 +2294,16 @@ body.playing.split .states-host {
 .modal.new-tileset {
   width: min(520px, calc(100vw - 40px));
 }
+
+.tile-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tile-add .field-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  font-size: 12px;
+}

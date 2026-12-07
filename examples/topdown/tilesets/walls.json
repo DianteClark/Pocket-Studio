@@ -1,0 +1,12 @@
+{
+  "id": "walls",
+  "image": "art/wall.png",
+  "name": "Walls",
+  "tileHeight": 16,
+  "tileWidth": 16,
+  "tiles": {
+    "0": {
+      "solid": "solid"
+    }
+  }
+}
