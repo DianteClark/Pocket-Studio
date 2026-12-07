@@ -20,6 +20,8 @@ export class Instance {
   /** Draw mirrored horizontally (facing left) without touching scaleX. */
   mirrored = false;
   destroyed = false;
+  /** Set by the "solid" behavior: blocks movement fully, or only from above (one-way platform). */
+  solid: 'none' | 'full' | 'oneWay' = 'none';
   readonly variables: Map<string, VarValue>;
   readonly behaviors: BehaviorInstance[] = [];
 
@@ -114,6 +116,15 @@ export class World {
   readonly height: number;
   /** Logic ticks since the scene started. */
   tick = 0;
+  /** Instances that block movement. */
+  solids: Instance[] = [];
+  /** Size of the visible area: the project's resolution. */
+  readonly viewWidth: number;
+  readonly viewHeight: number;
+  /** Top-left of the visible area, in scene coordinates. */
+  readonly camera = { x: 0, y: 0 };
+  /** Camera position at the previous tick, for interpolated rendering. */
+  readonly prevCamera = { x: 0, y: 0 };
   private byId = new Map<string, Instance>();
   private spawnCount = 0;
 
@@ -126,6 +137,8 @@ export class World {
     this.rng = new Rng(seed);
     this.width = scene.width;
     this.height = scene.height;
+    this.viewWidth = bundle.project.resolution.width;
+    this.viewHeight = bundle.project.resolution.height;
     for (const ld of scene.layers) {
       const layer = new Layer(ld);
       this.layers.push(layer);
@@ -172,12 +185,21 @@ export class World {
     }
     layer.instances.push(inst);
     this.byId.set(id, inst);
+    if (inst.solid !== 'none') this.solids.push(inst);
     return inst;
+  }
+
+  /** Move the camera so (x, y) is centred, kept inside the scene. */
+  centerCameraOn(x: number, y: number) {
+    this.camera.x = clampCamera(x - this.viewWidth / 2, this.width, this.viewWidth);
+    this.camera.y = clampCamera(y - this.viewHeight / 2, this.height, this.viewHeight);
   }
 
   /** Advance one fixed logic tick. */
   step(dt: number) {
     const ctx: TickContext = { dt, world: this, input: this.input };
+    this.prevCamera.x = this.camera.x;
+    this.prevCamera.y = this.camera.y;
     for (const layer of this.layers) {
       for (const inst of layer.instances) {
         inst.prevX = inst.x;
@@ -199,6 +221,7 @@ export class World {
   }
 
   private removeDestroyed() {
+    if (this.solids.some((s) => s.destroyed)) this.solids = this.solids.filter((s) => !s.destroyed);
     for (const layer of this.layers) {
       let w = 0;
       for (const inst of layer.instances) {
@@ -211,12 +234,18 @@ export class World {
 
   /** Compact snapshot of every instance's state, for determinism tests and (later) rewind. */
   snapshot(): string {
-    const parts: string[] = [`t${this.tick}|r${this.rng.state}`];
+    const parts: string[] = [`t${this.tick}|r${this.rng.state}|c${this.camera.x.toFixed(4)},${this.camera.y.toFixed(4)}`];
     for (const i of this.instances()) {
       parts.push(`${i.id}:${i.x.toFixed(4)},${i.y.toFixed(4)},${i.angle.toFixed(4)},${i.animation}#${i.animFrame}`);
     }
     return parts.join('\n');
   }
+}
+
+/** Keep the view inside the scene; centre it when the scene is smaller than the view. */
+export function clampCamera(pos: number, sceneSize: number, viewSize: number): number {
+  if (sceneSize <= viewSize) return (sceneSize - viewSize) / 2;
+  return Math.max(0, Math.min(sceneSize - viewSize, pos));
 }
 
 function animate(inst: Instance, dt: number) {

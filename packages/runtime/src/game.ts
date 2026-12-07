@@ -137,9 +137,17 @@ export class Game {
     const r = this.renderer;
     const { project } = this.bundle;
     const pixelArt = project.pixelArt;
-    r.begin(project.backgroundColor, this.world.scene.backgroundColor);
-    for (const layer of this.world.layers) {
+    const world = this.world;
+    r.begin(project.backgroundColor, world.scene.backgroundColor);
+    let camX = world.prevCamera.x + (world.camera.x - world.prevCamera.x) * alpha;
+    let camY = world.prevCamera.y + (world.camera.y - world.prevCamera.y) * alpha;
+    if (pixelArt) {
+      camX = Math.round(camX);
+      camY = Math.round(camY);
+    }
+    for (const layer of world.layers) {
       if (!layer.data.visible) continue;
+      r.setCamera(camX * layer.data.parallaxX, camY * layer.data.parallaxY);
       for (const inst of layer.instances) {
         if (!inst.visible || inst.destroyed) continue;
         let x = inst.prevX + (inst.x - inst.prevX) * alpha;

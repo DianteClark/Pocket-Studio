@@ -1,0 +1,28 @@
+{
+  "animations": {
+    "plank": {
+      "fps": 0,
+      "frames": [
+        0
+      ],
+      "loop": false
+    }
+  },
+  "behaviors": [
+    {
+      "props": {
+        "oneWay": true
+      },
+      "type": "solid"
+    }
+  ],
+  "defaultAnimation": "plank",
+  "frameHeight": 8,
+  "frameWidth": 16,
+  "id": "plank",
+  "image": "art/plank.png",
+  "kind": "sprite",
+  "name": "Plank",
+  "originX": 0,
+  "originY": 0
+}

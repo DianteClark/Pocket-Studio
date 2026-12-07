@@ -130,3 +130,114 @@ function outline(s, f, fw, fh, color) {
 }
 
 console.log(`Wrote sprite sheets to ${root}`);
+
+// =====================================================================
+// Platformer starter art → examples/platformer/art
+// =====================================================================
+const proot = join(dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'platformer', 'art');
+mkdirSync(proot, { recursive: true });
+
+// ---------- hero: 8 frames. 0-1 idle, 2-5 run, 6 jump, 7 fall ----------
+{
+  const FW = 16, FH = 16, N = 8;
+  const s = sheet(FW, FH, N);
+  const skin = hex('#f2c59b'), hair = hex('#5a3a2a'), shirt = hex('#e04f5f'), shirtDark = hex('#b13a4a'),
+    pants = hex('#3b4a8c'), boot = hex('#2a2030'), dark = hex('#20182a'), white = hex('#ffffff');
+  const rect = (f, x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) s.set(f, x, y, c); };
+  // [frontLeg dx, frontLeg lift, backLeg dx, backLeg lift, body bob]
+  const legs = {
+    0: [0, 0, 0, 0, 0], 1: [0, 0, 0, 0, 1],
+    2: [2, 1, -2, 0, 0], 3: [1, 0, -1, 0, 1], 4: [-2, 0, 2, 1, 0], 5: [-1, 0, 1, 0, 1],
+    6: [1, 2, -1, 1, 0], 7: [2, 0, -2, 0, 0],
+  };
+  for (let f = 0; f < N; f++) {
+    const [fdx, flift, bdx, blift, bob] = legs[f];
+    // legs (back leg darker)
+    rect(f, 5 + bdx, 12 - blift, 2, 3, shirtDark === null ? pants : pants);
+    rect(f, 5 + bdx, 15 - blift, 2, 1, boot);
+    rect(f, 9 + fdx, 12 - flift, 2, 3, pants);
+    rect(f, 9 + fdx, 15 - flift, 2, 1, boot);
+    // body
+    rect(f, 4, 8 + bob, 8, 4, shirt);
+    rect(f, 4, 11 + bob, 8, 1, shirtDark);
+    // arms: up when jumping
+    if (f === 6) { rect(f, 2, 5 + bob, 2, 4, shirt); rect(f, 12, 5 + bob, 2, 4, shirt); }
+    else if (f === 7) { rect(f, 2, 8 + bob, 2, 3, shirt); rect(f, 12, 7 + bob, 2, 3, shirt); }
+    // head
+    rect(f, 4, 2 + bob, 8, 6, skin);
+    rect(f, 4, 1 + bob, 8, 2, hair);
+    rect(f, 3, 2 + bob, 1, 3, hair);
+    // eyes look ahead (right)
+    s.set(f, 9, 4 + bob, white); s.set(f, 10, 4 + bob, dark);
+    s.set(f, 6, 4 + bob, white); s.set(f, 7, 4 + bob, dark);
+    outline(s, f, FW, FH, dark);
+  }
+  writeFileSync(join(proot, 'hero.png'), png(s.w, s.h, s.buf));
+}
+
+// ---------- ground: 2 frames. 0 grass top, 1 dirt ----------
+{
+  const FW = 16, FH = 16;
+  const s = sheet(FW, FH, 2);
+  const grass = hex('#6cc24a'), grassLight = hex('#a2e06b'), grassDark = hex('#3f8f3a'),
+    dirt = hex('#8a5a3b'), dirtDark = hex('#6b4329'), dirtLight = hex('#a7714b'), pebble = hex('#c59a72');
+  // deterministic speckle
+  const speck = (x, y, k) => ((x * 73856093) ^ (y * 19349663) ^ (k * 83492791)) >>> 0;
+  for (let f = 0; f < 2; f++)
+    for (let y = 0; y < FH; y++)
+      for (let x = 0; x < FW; x++) {
+        let c = dirt;
+        const r = speck(x, y, f) % 100;
+        if (r < 10) c = dirtDark; else if (r < 15) c = dirtLight; else if (r < 17) c = pebble;
+        s.set(f, x, y, c);
+      }
+  // grass cap on frame 0 with a wavy edge
+  for (let x = 0; x < FW; x++) {
+    const depth = 4 + ((x * 7) % 3 === 0 ? 1 : 0);
+    for (let y = 0; y < depth; y++) s.set(0, x, y, y === 0 ? grassLight : y === depth - 1 ? grassDark : grass);
+  }
+  writeFileSync(join(proot, 'ground.png'), png(s.w, s.h, s.buf));
+}
+
+// ---------- plank: one-way platform, 16x8 ----------
+{
+  const s = sheet(16, 8, 1);
+  const wood = hex('#c98d4f'), woodLight = hex('#e8b273'), woodDark = hex('#8c5a2e'), nail = hex('#4a3a30');
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 16; x++) s.set(0, x, y, y === 0 ? woodLight : y === 4 ? woodDark : wood);
+  s.set(0, 2, 2, nail); s.set(0, 13, 2, nail);
+  // supports
+  for (let y = 5; y < 8; y++) { s.set(0, 3, y, woodDark); s.set(0, 12, y, woodDark); }
+  writeFileSync(join(proot, 'plank.png'), png(s.w, s.h, s.buf));
+}
+
+// ---------- coin: 6-frame spin, 12x12 ----------
+{
+  const FW = 12, FH = 12, N = 6;
+  const s = sheet(FW, FH, N);
+  const gold = hex('#ffd447'), goldLight = hex('#fff1a8'), goldDark = hex('#c9901c'), dark = hex('#5a3a10');
+  const widths = [5, 4, 2, 0.6, 2, 4];
+  widths.forEach((rx, f) => {
+    const cx = 5.5, cy = 5.5, ry = 5;
+    for (let y = 0; y < FH; y++)
+      for (let x = 0; x < FW; x++) {
+        const dx = (x - cx) / Math.max(rx, 0.6), dy = (y - cy) / ry;
+        if (dx * dx + dy * dy <= 1) s.set(f, x, y, x < cx - rx * 0.3 ? goldLight : x > cx + rx * 0.4 ? goldDark : gold);
+      }
+    outline(s, f, FW, FH, dark);
+  });
+  writeFileSync(join(proot, 'coin.png'), png(s.w, s.h, s.buf));
+}
+
+// ---------- cloud: 32x16, for the parallax background ----------
+{
+  const s = sheet(32, 16, 1);
+  const white = hex('#ffffff'), shade = hex('#d9e6f5');
+  const blobs = [[8, 10, 6], [16, 7, 7], [24, 10, 6], [13, 11, 5], [20, 11, 5]];
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 32; x++)
+      for (const [cx, cy, r] of blobs)
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) s.set(0, x, y, y > 11 ? shade : white);
+  writeFileSync(join(proot, 'cloud.png'), png(s.w, s.h, s.buf));
+}
+
+console.log(`Wrote sprite sheets to ${proot}`);

@@ -1,6 +1,7 @@
 import type { BehaviorData, VarValue } from '@pocket-studio/format';
+import { isOnGround, moveX, moveY } from './collision.js';
 import { DEG } from './math.js';
-import type { Instance, TickContext, World } from './world.js';
+import { clampCamera, type Instance, type TickContext, type World } from './world.js';
 
 /**
  * Behaviors give objects abilities ("moves with arrow keys", "bounces around").
@@ -139,3 +140,173 @@ registerBehavior('stayInScene', {
     };
   },
 });
+
+/** Blocks movement of platformer characters. `oneWay`: can be jumped through from below and stood on. */
+registerBehavior('solid', {
+  defaults: { oneWay: false },
+  create(props, inst) {
+    inst.solid = props.oneWay === true ? 'oneWay' : 'full';
+    return { type: 'solid', tick() {} };
+  },
+});
+
+/**
+ * Side-view platformer movement: run, jump, gravity, landing on solids.
+ *
+ * Includes the "game feel" helpers players expect without noticing:
+ * - coyote time: you can still jump for a moment after running off a ledge
+ * - jump buffering: pressing jump just before landing still jumps
+ * - variable jump height: releasing jump early cuts the jump short
+ * Default numbers give a ~50 px jump and snappy, controllable movement.
+ */
+export class PlatformerBehavior implements BehaviorInstance {
+  readonly type = 'platformer';
+  vx = 0;
+  vy = 0;
+  onGround = false;
+  private coyote = 0;
+  private buffer = 0;
+  private jumping = false;
+
+  readonly maxSpeed: number;
+  readonly acceleration: number;
+  readonly deceleration: number;
+  readonly airControl: number;
+  readonly gravity: number;
+  readonly maxFallSpeed: number;
+  readonly jumpStrength: number;
+  readonly jumpCut: number;
+  readonly coyoteTime: number;
+  readonly jumpBuffer: number;
+  private anims: { idle: string; run: string; jump: string; fall: string };
+
+  constructor(
+    props: Record<string, VarValue>,
+    private inst: Instance,
+    world: World,
+  ) {
+    this.maxSpeed = num(props.maxSpeed, 110);
+    this.acceleration = num(props.acceleration, 900);
+    this.deceleration = num(props.deceleration, 1200);
+    this.airControl = num(props.airControl, 0.75);
+    this.gravity = num(props.gravity, 900);
+    this.maxFallSpeed = num(props.maxFallSpeed, 400);
+    this.jumpStrength = num(props.jumpStrength, 300);
+    this.jumpCut = num(props.jumpCut, 0.45);
+    this.coyoteTime = num(props.coyoteTime, 0.1);
+    this.jumpBuffer = num(props.jumpBuffer, 0.12);
+    this.anims = {
+      idle: str(props.idleAnimation, ''),
+      run: str(props.runAnimation, ''),
+      jump: str(props.jumpAnimation, ''),
+      fall: str(props.fallAnimation, ''),
+    };
+    this.onGround = isOnGround(world, inst);
+  }
+
+  tick({ dt, world, input }: TickContext) {
+    const inst = this.inst;
+
+    // Horizontal: accelerate toward the target speed, brake faster than you speed up.
+    const dir = input.axis('left', 'right');
+    const control = this.onGround ? 1 : this.airControl;
+    if (dir !== 0) {
+      const target = dir * this.maxSpeed;
+      const turning = Math.sign(this.vx) !== dir && this.vx !== 0;
+      const rate = (turning ? this.deceleration : this.acceleration) * control;
+      this.vx = approach(this.vx, target, rate * dt);
+      inst.mirrored = dir < 0;
+    } else {
+      this.vx = approach(this.vx, 0, this.deceleration * control * dt);
+    }
+
+    // Jump timing helpers.
+    this.coyote = this.onGround ? this.coyoteTime : Math.max(0, this.coyote - dt);
+    this.buffer = input.pressed('jump') ? this.jumpBuffer : Math.max(0, this.buffer - dt);
+    if (this.buffer > 0 && this.coyote > 0) {
+      this.vy = -this.jumpStrength;
+      this.jumping = true;
+      this.buffer = 0;
+      this.coyote = 0;
+      this.onGround = false;
+    }
+    // Let go early → shorter jump.
+    if (this.jumping && this.vy < 0 && !input.isDown('jump')) {
+      this.vy *= this.jumpCut;
+      this.jumping = false;
+    }
+
+    // Gravity.
+    this.vy = Math.min(this.maxFallSpeed, this.vy + this.gravity * dt);
+
+    if (moveX(world, inst, this.vx * dt)) this.vx = 0;
+    const hit = moveY(world, inst, this.vy * dt);
+    if (hit === 'floor') {
+      this.vy = 0;
+      this.jumping = false;
+    } else if (hit === 'ceiling') {
+      this.vy = 0;
+      this.jumping = false;
+    }
+    this.onGround = hit === 'floor' || (this.vy >= 0 && isOnGround(world, inst));
+
+    // Animation.
+    const a = this.anims;
+    if (!this.onGround) {
+      const name = this.vy < 0 ? a.jump : a.fall || a.jump;
+      if (name) inst.play(name);
+    } else if (Math.abs(this.vx) > 1 && a.run) inst.play(a.run);
+    else if (a.idle) inst.play(a.idle);
+  }
+}
+
+registerBehavior('platformer', {
+  defaults: {
+    maxSpeed: 110,
+    acceleration: 900,
+    deceleration: 1200,
+    airControl: 0.75,
+    gravity: 900,
+    maxFallSpeed: 400,
+    jumpStrength: 300,
+    jumpCut: 0.45,
+    coyoteTime: 0.1,
+    jumpBuffer: 0.12,
+    idleAnimation: '',
+    runAnimation: '',
+    jumpAnimation: '',
+    fallAnimation: '',
+  },
+  create: (props, inst, world) => new PlatformerBehavior(props, inst, world),
+});
+
+/**
+ * Keeps this object in view. `smoothing` 0 snaps; higher values glide
+ * (roughly "how quickly it catches up", per second). Stays inside the scene.
+ */
+registerBehavior('cameraFollow', {
+  defaults: { smoothing: 8, offsetX: 0, offsetY: -16 },
+  create(props, inst, world) {
+    const smoothing = num(props.smoothing, 8);
+    const ox = num(props.offsetX, 0);
+    const oy = num(props.offsetY, -16);
+    // Start centred, so the camera doesn't swoop in when the scene begins.
+    world.centerCameraOn(inst.x + ox, inst.y + oy);
+    world.prevCamera.x = world.camera.x;
+    world.prevCamera.y = world.camera.y;
+    return {
+      type: 'cameraFollow',
+      tick({ dt, world }) {
+        const tx = clampCamera(inst.x + ox - world.viewWidth / 2, world.width, world.viewWidth);
+        const ty = clampCamera(inst.y + oy - world.viewHeight / 2, world.height, world.viewHeight);
+        const k = smoothing <= 0 ? 1 : 1 - Math.exp(-smoothing * dt);
+        world.camera.x += (tx - world.camera.x) * k;
+        world.camera.y += (ty - world.camera.y) * k;
+      },
+    };
+  },
+});
+
+function approach(value: number, target: number, step: number): number {
+  return value < target ? Math.min(target, value + step) : Math.max(target, value - step);
+}

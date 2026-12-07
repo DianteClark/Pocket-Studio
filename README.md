@@ -2,7 +2,7 @@
 
 An offline, all-in-one 2D game engine. Open it, and get a character moving on screen in under 30 seconds. Art, maps, sound, music and logic all live in one project and feed the running game live.
 
-> Status: early development (Milestone 1: foundation). Not usable for making games yet.
+> Status: early development (Milestone 2 in progress: the platformer engine works; the editor comes next). Not usable for making games yet.
 
 ## Goals
 
@@ -20,11 +20,11 @@ Requires Node.js 20 or newer.
 
 ```
 npm install
-npm run editor     # launch the desktop app with the example project
+npm run editor     # launch the desktop app with the platformer starter
 npm run dev        # or: run the editor UI in your browser at http://localhost:5173
 ```
 
-Move the hero with the arrow keys or WASD. **F3** shows performance stats, **F5** restarts, **F8** pauses, and **+1,000** adds a thousand bouncing sprites to stress-test the engine.
+Run with the arrow keys or WASD and jump with **Space**. **F3** shows performance stats, **F5** restarts, **F8** pauses, and **+1,000** adds a thousand bouncing sprites to stress-test the engine.
 
 ## Develop
 
