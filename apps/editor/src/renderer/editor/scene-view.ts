@@ -210,6 +210,11 @@ export class SceneView {
     this.cam.y = Math.round(this.cam.y * z) / z;
   }
 
+  /** Scene position under the mouse, or null if it's outside the view. */
+  get mouseWorld(): { x: number; y: number } | null {
+    return this.mouse;
+  }
+
   toWorld(px: number, py: number) {
     return { x: this.cam.x + px / this.cam.zoom, y: this.cam.y + py / this.cam.zoom };
   }

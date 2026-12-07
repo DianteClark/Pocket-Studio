@@ -213,10 +213,14 @@ body {
   border-left: 1px solid var(--border);
 }
 
-body.playing .sidebar,
-body.playing .edit-only {
+body.playing:not(.split) .sidebar,
+body.playing:not(.split) .edit-only {
   opacity: 0.35;
   pointer-events: none;
+}
+
+body:not(.playing) .play-only {
+  display: none;
 }
 
 body.no-project .sidebar,
@@ -565,9 +569,33 @@ body.mode-events .sidebar.left {
   pointer-events: none;
 }
 
-body.playing .scene-view,
-body.playing .events-host {
+body.playing:not(.split) .scene-view,
+body.playing:not(.split) .events-host {
   visibility: hidden;
+}
+
+/* Edit while playing: editor on the left, live game on the right. */
+body.playing.split .scene-view,
+body.playing.split .events-host {
+  right: 50%;
+}
+
+body.playing.split #game {
+  left: 50%;
+  width: 50%;
+  border-left: 1px solid var(--border);
+}
+
+body.playing.split .stats,
+body.playing.split .hint {
+  left: auto;
+  right: 10px;
+  transform: none;
+}
+
+body.playing.split .zoom-controls {
+  display: flex;
+  right: calc(50% + 10px);
 }
 
 body.mode-events .zoom-controls {
@@ -597,7 +625,7 @@ body.mode-events .zoom-controls {
   backdrop-filter: blur(6px);
 }
 
-body.playing .zoom-controls {
+body.playing:not(.split) .zoom-controls {
   display: none;
 }
 
@@ -1317,4 +1345,136 @@ body:not(.playing) .hint,
   width: 16px;
   height: 16px;
   accent-color: var(--accent);
+}
+
+
+/* ---------------------------------------------------------------- object section (inspector) */
+
+.object-section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.object-section h4 {
+  margin: 12px 0 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.panel-hint.tight {
+  margin-top: 0;
+}
+
+.behavior {
+  margin-bottom: 8px;
+  padding: 8px 8px 2px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.behavior-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+
+.var-row {
+  display: grid;
+  grid-template-columns: 1fr 26px;
+  gap: 6px;
+  align-items: end;
+}
+
+.var-row .btn {
+  margin-bottom: 10px;
+}
+
+.check.small {
+  margin: 2px 0 8px;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- new project */
+
+.new-project {
+  width: min(640px, calc(100vw - 40px));
+}
+
+.template-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease,
+    transform 0.08s ease;
+}
+
+.template-card:hover {
+  background: var(--panel-3);
+}
+
+.template-card:active {
+  transform: scale(0.98);
+}
+
+.template-card.active {
+  border-color: var(--accent);
+  background: rgba(108, 140, 255, 0.12);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.template-art {
+  font-size: 26px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.template-name {
+  font-weight: 650;
+}
+
+.template-desc {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.location-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.location {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
 }

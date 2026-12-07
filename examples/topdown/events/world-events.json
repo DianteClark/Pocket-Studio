@@ -1,0 +1,115 @@
+{
+  "events": [
+    {
+      "id": "intro",
+      "kind": "comment",
+      "text": "Find every gem. Arrow keys or WASD to walk."
+    },
+    {
+      "actions": [
+        {
+          "id": "start-a1",
+          "params": {
+            "value": 0,
+            "variable": "Gems"
+          },
+          "type": "system.setGlobal"
+        },
+        {
+          "id": "start-a2",
+          "params": {
+            "value": "Gem.Count",
+            "variable": "Total"
+          },
+          "type": "system.setGlobal"
+        },
+        {
+          "id": "start-a3",
+          "object": "gemText",
+          "params": {
+            "text": "\"Gems: \" + Gems + \" / \" + Total"
+          },
+          "type": "text.setText"
+        }
+      ],
+      "children": [],
+      "conditions": [
+        {
+          "id": "start-c",
+          "params": {},
+          "type": "system.onStart"
+        }
+      ],
+      "id": "start",
+      "kind": "event"
+    },
+    {
+      "actions": [
+        {
+          "id": "pickup-a1",
+          "object": "gem",
+          "params": {},
+          "type": "object.destroy"
+        },
+        {
+          "id": "pickup-a2",
+          "params": {
+            "value": 1,
+            "variable": "Gems"
+          },
+          "type": "system.addGlobal"
+        },
+        {
+          "id": "pickup-a3",
+          "object": "gemText",
+          "params": {
+            "text": "\"Gems: \" + Gems + \" / \" + Total"
+          },
+          "type": "text.setText"
+        }
+      ],
+      "children": [
+        {
+          "actions": [
+            {
+              "id": "done-a",
+              "object": "gemText",
+              "params": {
+                "text": "\"All gems found!\""
+              },
+              "type": "text.setText"
+            }
+          ],
+          "children": [],
+          "conditions": [
+            {
+              "id": "done-c",
+              "params": {
+                "comparison": ">=",
+                "value": "Total",
+                "variable": "Gems"
+              },
+              "type": "system.compareGlobal"
+            }
+          ],
+          "id": "done",
+          "kind": "event"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "pickup-c",
+          "object": "explorer",
+          "params": {
+            "other": "gem"
+          },
+          "type": "object.onCollision"
+        }
+      ],
+      "id": "pickup",
+      "kind": "event"
+    }
+  ],
+  "id": "world-events",
+  "name": "World events"
+}

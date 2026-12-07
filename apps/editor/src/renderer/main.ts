@@ -1,5 +1,6 @@
 import type { FileWrite, LoadResponse, PocketBridge } from '../shared/api.js';
 import { App, type Host } from './app.js';
+import { openNewProjectDialog } from './editor/new-project.js';
 
 declare global {
   interface Window {
@@ -41,6 +42,14 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 let app: App | null = null;
 
 $('open').hidden = !host.choose;
+$('new').hidden = !window.pocket;
+
+async function newProject() {
+  if (!window.pocket) return;
+  await app?.saveNow();
+  await openNewProjectDialog(window.pocket, (res) => void open(res));
+}
+$('new').onclick = () => void newProject();
 $('error-open').hidden = !host.choose;
 
 async function open(res: LoadResponse) {
@@ -94,6 +103,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyO' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     void chooseProject();
+  }
+  if (e.code === 'KeyN' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    void newProject();
   }
 });
 

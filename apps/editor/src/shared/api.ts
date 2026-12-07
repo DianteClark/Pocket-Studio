@@ -22,6 +22,20 @@ export interface PocketBridge {
   assetUrl(path: string): string;
   /** Save JSON files into the open project (written as stable JSON). */
   writeFiles(writes: FileWrite[]): Promise<void>;
+  /** Starter projects for "New project". */
+  templates(): Promise<TemplateInfo[]>;
+  /** Where new projects go by default (Documents/Pocket Studio). */
+  defaultLocation(): Promise<string>;
+  /** Pick a folder to create a project in; null if cancelled. */
+  chooseLocation(): Promise<string | null>;
+  /** Create a project from a starter and open it. */
+  createProject(req: { template: string; parent: string; name: string }): Promise<LoadResponse>;
+}
+
+export interface TemplateInfo {
+  id: string;
+  name: string;
+  description: string;
 }
 
 export interface FileWrite {

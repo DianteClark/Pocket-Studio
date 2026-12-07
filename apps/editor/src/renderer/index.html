@@ -11,6 +11,7 @@
   <body>
     <header class="toolbar">
       <div class="brand"><span class="logo" aria-hidden="true"></span>Pocket Studio</div>
+      <button id="new" class="btn" title="Start a new project from a starter (Ctrl+N)">New…</button>
       <button id="open" class="btn" title="Open a project folder (Ctrl+O)">Open…</button>
       <div class="project" id="project-name">Loading…</div>
       <div class="spacer"></div>
@@ -18,7 +19,8 @@
         <button id="undo" class="btn icon" title="Undo (Ctrl+Z)" disabled>↶</button>
         <button id="redo" class="btn icon" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
       </div>
-      <button id="play" class="btn primary play" title="Play the scene (F5). Esc or F5 to stop.">▶ Play</button>
+      <button id="play" class="btn primary play" title="Play the scene (F5). P plays from the mouse position. Esc or F5 to stop.">▶ Play</button>
+      <button id="split" class="btn play-only" title="Edit while playing: show the editor next to the game. Changes apply live. (Ctrl+Shift+E)">⧉ Edit while playing</button>
       <div class="group edit-only">
         <button id="snap" class="btn on" title="Snap to grid (G)">Grid 16</button>
       </div>

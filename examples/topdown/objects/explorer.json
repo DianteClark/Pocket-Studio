@@ -1,0 +1,53 @@
+{
+  "animations": {
+    "idle": {
+      "fps": 2,
+      "frames": [
+        0,
+        1
+      ],
+      "loop": true
+    },
+    "walk": {
+      "fps": 10,
+      "frames": [
+        2,
+        0,
+        3,
+        0
+      ],
+      "loop": true
+    }
+  },
+  "behaviors": [
+    {
+      "props": {
+        "idleAnimation": "idle",
+        "speed": 80,
+        "walkAnimation": "walk"
+      },
+      "type": "eightDirection"
+    },
+    {
+      "props": {},
+      "type": "stayInScene"
+    },
+    {
+      "props": {
+        "offsetX": 0,
+        "offsetY": 0,
+        "smoothing": 8
+      },
+      "type": "cameraFollow"
+    }
+  ],
+  "defaultAnimation": "idle",
+  "frameHeight": 16,
+  "frameWidth": 16,
+  "id": "explorer",
+  "image": "art/explorer.png",
+  "kind": "sprite",
+  "name": "Explorer",
+  "originX": 0.5,
+  "originY": 0.5
+}

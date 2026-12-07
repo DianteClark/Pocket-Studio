@@ -35,8 +35,10 @@ export class Instance {
 
   constructor(
     readonly id: string,
-    readonly type: ObjectFile,
-    readonly layer: Layer,
+    /** The object type. Replaced (not mutated) when the type is edited live. */
+    public type: ObjectFile,
+    /** The layer it's on. Changes if it's moved to another layer live. */
+    public layer: Layer,
     data: InstanceInit,
   ) {
     this.x = this.prevX = data.x;
@@ -99,8 +101,8 @@ export class Instance {
 }
 
 export class Layer {
-  readonly instances: Instance[] = [];
-  constructor(readonly data: LayerData) {}
+  instances: Instance[] = [];
+  constructor(public data: LayerData) {}
   get id() {
     return this.data.id;
   }
@@ -114,10 +116,10 @@ export interface TickContext {
 
 /** A running scene: layers of instances plus the game's shared state. */
 export class World {
-  readonly layers: Layer[] = [];
+  layers: Layer[] = [];
   readonly rng: Rng;
-  readonly width: number;
-  readonly height: number;
+  width: number;
+  height: number;
   /** Logic ticks since the scene started. */
   tick = 0;
   /** Instances that block movement. */
@@ -132,13 +134,13 @@ export class World {
   /** Set by events asking to restart (scene: null) or change scene. The Game acts on it after the tick. */
   pendingScene: { scene: string | null } | null = null;
   /** The scene's compiled event sheet, if it has one. */
-  readonly events: EventRunner | null = null;
+  events: EventRunner | null = null;
   private byId = new Map<string, Instance>();
   private spawnCount = 0;
 
   constructor(
-    readonly bundle: ProjectBundle,
-    readonly scene: SceneFile,
+    public bundle: ProjectBundle,
+    public scene: SceneFile,
     readonly input: Input,
     seed = hashString(scene.id),
     /** Global variables. Pass the same map across scenes so they carry over. */
@@ -154,12 +156,16 @@ export class World {
       this.layers.push(layer);
       for (const inst of ld.instances) this.add(layer, inst.id, inst.object, inst);
     }
-    const sheet = scene.eventSheet ? bundle.events?.[scene.eventSheet] : undefined;
-    if (sheet) {
-      this.events = new EventRunner(sheet, this, this.globals, (target) => {
-        this.pendingScene ??= { scene: target };
-      });
-    }
+    this.compileEvents();
+  }
+
+  private compileEvents() {
+    const sheet = this.scene.eventSheet ? this.bundle.events?.[this.scene.eventSheet] : undefined;
+    this.events = sheet
+      ? new EventRunner(sheet, this, this.globals, (target) => {
+          this.pendingScene ??= { scene: target };
+        })
+      : null;
   }
 
   /** Problems found compiling this scene's events (empty if none). */
@@ -200,14 +206,154 @@ export class World {
     const type = this.bundle.objects[objectId];
     if (!type) throw new Error(`Unknown object "${objectId}"`);
     const inst = new Instance(id, type, layer, data);
-    for (const b of type.behaviors) {
-      const beh = createBehavior(b, inst, this);
-      if (beh) inst.behaviors.push(beh);
-    }
+    this.buildBehaviors(inst);
     layer.instances.push(inst);
     this.byId.set(id, inst);
     if (inst.solid !== 'none') this.solids.push(inst);
     return inst;
+  }
+
+  /** (Re)create an instance's behaviors from its type, carrying over running state like velocity. */
+  private buildBehaviors(inst: Instance) {
+    const old = new Map(inst.behaviors.map((b) => [b.type, b]));
+    inst.behaviors.length = 0;
+    inst.solid = 'none';
+    for (const b of inst.type.behaviors) {
+      const beh = createBehavior(b, inst, this);
+      if (!beh) continue;
+      const prev = old.get(beh.type);
+      const state = prev?.getState?.();
+      if (state !== undefined) beh.setState?.(state);
+      inst.behaviors.push(beh);
+    }
+  }
+
+  // ------------------------------------------------------------------ live editing
+
+  /**
+   * Apply edited project data to the running game without restarting it.
+   * Only what changed is touched: a moved block moves, a deleted coin
+   * disappears, a tweaked jump strength applies on the next jump, edited
+   * events recompile. Everything else (where the player is, the score…) stays.
+   */
+  hotReload(next: ProjectBundle) {
+    const prev = this.bundle;
+    this.bundle = next;
+    let recompile = JSON.stringify(Object.keys(prev.project.globals ?? {})) !== JSON.stringify(Object.keys(next.project.globals ?? {}));
+
+    // New global variables start at their starting value; existing ones keep the value they have now.
+    for (const [k, v] of Object.entries(next.project.globals ?? {})) if (!this.globals.has(k)) this.globals.set(k, v);
+
+    // Object types: work out once which ones changed.
+    const changed = new Set<string>();
+    for (const [id, type] of Object.entries(next.objects)) {
+      const old = prev.objects[id];
+      if (!old || JSON.stringify(old) !== JSON.stringify(type)) changed.add(id);
+    }
+    for (const inst of [...this.instances()]) {
+      const type = next.objects[inst.type.id];
+      if (!type) {
+        inst.destroy();
+        recompile = true;
+        continue;
+      }
+      if (!changed.has(type.id)) {
+        inst.type = type;
+        continue;
+      }
+      recompile = true;
+      const oldType = inst.type;
+      inst.type = type;
+      for (const [k, v] of Object.entries(type.variables ?? {})) if (!inst.variables.has(k)) inst.variables.set(k, v);
+      if (type.kind === 'sprite' && !(inst.animation in type.animations)) inst.play(type.defaultAnimation, true);
+      if (type.kind === 'text' && oldType.kind === 'text' && inst.text === oldType.text) inst.text = type.text;
+      this.buildBehaviors(inst);
+    }
+    if (Object.keys(prev.objects).join() !== Object.keys(next.objects).join()) recompile = true;
+
+    // The scene being played.
+    const nextScene = next.scenes[this.scene.id];
+    if (nextScene) {
+      const prevScene = prev.scenes[this.scene.id] ?? this.scene;
+      if (JSON.stringify(prevScene) !== JSON.stringify(nextScene)) this.patchScene(prevScene, nextScene);
+      const prevSheet = prevScene.eventSheet ? prev.events?.[prevScene.eventSheet] : undefined;
+      const nextSheet = nextScene.eventSheet ? next.events?.[nextScene.eventSheet] : undefined;
+      if (JSON.stringify(prevSheet) !== JSON.stringify(nextSheet)) recompile = true;
+      this.scene = nextScene;
+    }
+    if (Object.keys(prev.scenes).join() !== Object.keys(next.scenes).join()) recompile = true;
+
+    this.solids = [...this.instances()].filter((i) => i.solid !== 'none' && !i.destroyed);
+    this.removeDestroyed();
+    if (recompile) this.compileEvents();
+  }
+
+  private patchScene(prev: SceneFile, next: SceneFile) {
+    this.width = next.width;
+    this.height = next.height;
+
+    // Layers: add new ones, drop removed ones, update settings, follow the new order.
+    const byId = new Map(this.layers.map((l) => [l.id, l]));
+    const layers: Layer[] = [];
+    for (const ld of next.layers) {
+      const layer = byId.get(ld.id) ?? new Layer(ld);
+      layer.data = ld;
+      layers.push(layer);
+      byId.delete(ld.id);
+    }
+    for (const gone of byId.values()) for (const i of gone.instances) i.destroy();
+    this.layers = layers;
+    const layerOf = (id: string) => this.layers.find((l) => l.id === id)!;
+
+    // Instances placed in the editor.
+    const before = new Map<string, { data: InstanceData; layer: string }>();
+    for (const l of prev.layers) for (const i of l.instances) before.set(i.id, { data: i, layer: l.id });
+    const after = new Map<string, { data: InstanceData; layer: string; index: number }>();
+    for (const l of next.layers) l.instances.forEach((i, index) => after.set(i.id, { data: i, layer: l.id, index }));
+
+    for (const [id, was] of before) {
+      if (!after.has(id)) this.byId.get(id)?.destroy();
+      void was;
+    }
+    for (const [id, now] of after) {
+      const was = before.get(id);
+      const live = this.byId.get(id);
+      if (!was) {
+        if (!live) this.add(layerOf(now.layer), id, now.data.object, now.data);
+        continue;
+      }
+      if (!live || live.destroyed) continue; // e.g. a coin already collected: don't bring it back
+      if (JSON.stringify(was) === JSON.stringify({ data: now.data, layer: now.layer })) continue;
+      if (was.data.object !== now.data.object) {
+        live.destroy();
+        this.byId.delete(id);
+        this.add(layerOf(now.layer), id, now.data.object, now.data);
+        continue;
+      }
+      const a = was.data;
+      const b = now.data;
+      if (a.x !== b.x) live.x = live.prevX = b.x;
+      if (a.y !== b.y) live.y = live.prevY = b.y;
+      if ((a.angle ?? 0) !== (b.angle ?? 0)) live.angle = live.prevAngle = b.angle ?? 0;
+      if ((a.scaleX ?? 1) !== (b.scaleX ?? 1)) live.scaleX = b.scaleX ?? 1;
+      if ((a.scaleY ?? 1) !== (b.scaleY ?? 1)) live.scaleY = b.scaleY ?? 1;
+      for (const [k, v] of Object.entries(b.variables ?? {})) if (a.variables?.[k] !== v) live.variables.set(k, v);
+      if (was.layer !== now.layer) {
+        live.layer.instances = live.layer.instances.filter((i) => i !== live);
+        live.layer = layerOf(now.layer);
+        live.layer.instances.push(live);
+      }
+    }
+
+    // Keep the editor's draw order; things spawned during play stay on top.
+    for (const layer of this.layers) {
+      const order = (i: Instance) => {
+        const a = after.get(i.id);
+        return a && a.layer === layer.id ? a.index : Number.MAX_SAFE_INTEGER;
+      };
+      layer.instances.sort((p, q) => order(p) - order(q));
+    }
+    for (const layer of this.layers) for (const i of layer.instances) i.layer = layer;
   }
 
   /** Move the camera so (x, y) is centred, kept inside the scene. */
