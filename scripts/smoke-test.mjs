@@ -16,21 +16,48 @@ mkdirSync('test-results', { recursive: true });
 const chromePath =
   process.env.CHROME_PATH ?? ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => existsSync(p));
 
+// Hard limit: if anything hangs (browser launch, server), fail loudly instead of running forever.
+const watchdog = setTimeout(() => {
+  console.error('\n✗ Smoke test timed out after 3 minutes');
+  stopServer();
+  process.exit(1);
+}, 180_000);
+
 execSync('npm run build -w @pocket-studio/editor', { stdio: 'inherit' });
-const server = spawn('npx', ['vite', 'preview', '--configLoader', 'runner', '--port', String(PORT), '--strictPort'], {
-  cwd: 'apps/editor',
-  stdio: 'pipe',
-});
+
+// Run Vite directly with node (not through npx/sh) in its own process group,
+// so stopping it can't leave a stray server holding the script open.
+const serverLog = [];
+const server = spawn(
+  process.execPath,
+  ['../../node_modules/vite/bin/vite.js', 'preview', '--configLoader', 'runner', '--port', String(PORT), '--strictPort'],
+  { cwd: 'apps/editor', stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
+);
+server.stdout.on('data', (d) => serverLog.push(String(d)));
+server.stderr.on('data', (d) => serverLog.push(String(d)));
+function stopServer() {
+  if (server.exitCode !== null) return;
+  try {
+    if (process.platform !== 'win32') process.kill(-server.pid, 'SIGTERM');
+    else server.kill();
+  } catch {
+    server.kill('SIGKILL');
+  }
+}
 const failures = [];
 const check = (ok, msg) => {
   console.log(`${ok ? '  ✓' : '  ✗'} ${msg}`);
   if (!ok) failures.push(msg);
 };
 
+let browser;
 try {
+  console.log('\nStarting preview server…');
   await waitForServer(BASE);
-  const browser = await chromium.launch({
+  console.log(`Launching Chromium (${chromePath ?? 'Playwright default'})…`);
+  browser = await chromium.launch({
     executablePath: chromePath,
+    timeout: 30_000,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
@@ -94,10 +121,14 @@ try {
   check(s2.logicMs < 8, `logic under 8 ms per frame (${s2.logicMs.toFixed(2)} ms)`);
 
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
-
-  await browser.close();
+} catch (e) {
+  failures.push(String(e?.message ?? e));
+  console.error(`\n✗ ${e?.stack ?? e}`);
+  if (serverLog.length) console.error(`\nPreview server output:\n${serverLog.join('')}`);
 } finally {
-  server.kill();
+  await browser?.close().catch(() => {});
+  stopServer();
+  clearTimeout(watchdog);
 }
 
 if (failures.length) {
@@ -105,13 +136,15 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('\nAll smoke checks passed. Screenshots in test-results/');
+process.exit(0);
 
 async function waitForServer(url) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 200; i++) {
+    if (server.exitCode !== null) throw new Error(`Preview server exited early:\n${serverLog.join('')}`);
     try {
       if ((await fetch(url)).ok) return;
     } catch {}
     await new Promise((r) => setTimeout(r, 150));
   }
-  throw new Error('Preview server did not start');
+  throw new Error(`Preview server did not start within 30 s:\n${serverLog.join('')}`);
 }
