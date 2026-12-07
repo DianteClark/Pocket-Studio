@@ -199,6 +199,12 @@ export class EventRunner {
             }
             out[def.id] = raw;
             break;
+          case 'tileLayer': {
+            const scene = (this.world as { scene?: { layers: { id: string; tiles?: unknown }[] } }).scene;
+            if (raw && scene && !scene.layers.some((l) => l.id === raw && l.tiles)) throw new Error(`${def.name}: choose a tile layer of this scene`);
+            out[def.id] = String(raw ?? '');
+            break;
+          }
           case 'animation':
             if (object?.kind === 'sprite' && !(String(raw) in object.animations)) {
               throw new Error(`${object.name} has no animation called "${String(raw)}"`);

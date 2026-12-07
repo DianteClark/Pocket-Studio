@@ -80,7 +80,7 @@ class Checker {
  */
 export function validateBundle(
   bundle: ProjectBundle,
-  files: { scenes: Record<string, string>; objects: Record<string, string>; events?: Record<string, string> } = {
+  files: { scenes: Record<string, string>; objects: Record<string, string>; events?: Record<string, string>; tilesets?: Record<string, string> } = {
     scenes: {},
     objects: {},
   },
@@ -172,6 +172,47 @@ export function validateBundle(
     issues.push(...c.issues);
   }
 
+  // tilesets/*.json
+  for (const [key, t] of Object.entries(bundle.tilesets ?? {})) {
+    const c = new Checker(files.tilesets?.[key] ?? `tilesets/${key}.json`);
+    const ts = t as unknown;
+    if (!c.obj(ts, '')) {
+      issues.push(...c.issues);
+      continue;
+    }
+    c.id(ts.id, 'id');
+    c.str(ts.name, 'name');
+    c.str(ts.image, 'image');
+    c.num(ts.tileWidth, 'tileWidth', { int: true, min: 1 });
+    c.num(ts.tileHeight, 'tileHeight', { int: true, min: 1 });
+    if (ts.tiles !== undefined && c.obj(ts.tiles, 'tiles')) {
+      for (const [k, v] of Object.entries(ts.tiles)) {
+        if (!/^\d+$/.test(k)) c.fail(`tiles.${k}`, 'keys are tile numbers (0, 1, 2…)');
+        if (c.obj(v, `tiles.${k}`) && v.solid !== undefined && v.solid !== 'solid' && v.solid !== 'oneWay') {
+          c.fail(`tiles.${k}.solid`, 'should be "solid" or "oneWay"');
+        }
+      }
+    }
+    if (ts.terrains !== undefined && c.arr(ts.terrains, 'terrains')) {
+      const ids = new Set<string>();
+      ts.terrains.forEach((tr, i) => {
+        const p = `terrains[${i}]`;
+        if (!c.obj(tr, p)) return;
+        c.id(tr.id, `${p}.id`);
+        if (typeof tr.id === 'string') {
+          if (ids.has(tr.id)) c.fail(`${p}.id`, `duplicate terrain id "${tr.id}"`);
+          ids.add(tr.id);
+        }
+        c.str(tr.name, `${p}.name`);
+        if (c.arr(tr.tiles, `${p}.tiles`)) {
+          if (tr.tiles.length !== 16) c.fail(`${p}.tiles`, `needs 16 tile numbers, one per neighbour combination (has ${tr.tiles.length})`);
+          tr.tiles.forEach((n, j) => c.num(n, `${p}.tiles[${j}]`, { int: true, min: 0 }));
+        }
+      });
+    }
+    issues.push(...c.issues);
+  }
+
   // scenes/*.json
   const instanceIds = new Map<string, string>();
   for (const [key, s] of Object.entries(bundle.scenes)) {
@@ -199,6 +240,17 @@ export function validateBundle(
         c.num(l.parallaxX, `${lp}.parallaxX`);
         c.num(l.parallaxY, `${lp}.parallaxY`);
         c.bool(l.visible, `${lp}.visible`);
+        if (l.tiles !== undefined && c.obj(l.tiles, `${lp}.tiles`)) {
+          const tl = l.tiles;
+          if (typeof tl.tileset !== 'string' || !bundle.tilesets?.[tl.tileset]) c.fail(`${lp}.tiles.tileset`, `no tileset has id "${String(tl.tileset)}"`);
+          if (c.arr(tl.rows, `${lp}.tiles.rows`)) {
+            tl.rows.forEach((row, ri) => {
+              if (typeof row !== 'string') return c.fail(`${lp}.tiles.rows[${ri}]`, 'should be text like "0 1 1 . 2"');
+              const bad = row.trim() ? row.trim().split(/\s+/).find((tok) => tok !== '.' && !/^\d+$/.test(tok)) : undefined;
+              if (bad !== undefined) c.fail(`${lp}.tiles.rows[${ri}]`, `"${bad}" isn't a tile number (use digits, or "." for empty)`);
+            });
+          }
+        }
         if (!c.arr(l.instances, `${lp}.instances`)) return;
         l.instances.forEach((inst, ii) => {
           const ip = `${lp}.instances[${ii}]`;

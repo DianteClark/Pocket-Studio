@@ -9,6 +9,7 @@ const box = (id: string, name: string, extra: Partial<ObjectFile> = {}): ObjectF
 /** Build a tiny project whose single scene runs the given events. */
 function project(events: EventItem[], opts: { globals?: Record<string, number | string>; instances?: { id: string; object: string; x: number; y: number }[] } = {}) {
   const bundle: ProjectBundle = {
+    tilesets: {},
     project: { formatVersion: 3, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: opts.globals ?? { Score: 0 } },
     objects: {
       hero: box('hero', 'Hero', { variables: { Health: 3 } }),
@@ -38,6 +39,25 @@ let uid = 0;
 const id = () => `x${++uid}`;
 const ev = (conditions: unknown[], actions: unknown[], children: EventItem[] = []): EventItem =>
   ({ kind: 'event', id: id(), conditions: conditions.map((c) => ({ id: id(), params: {}, ...(c as object) })), actions: actions.map((a) => ({ id: id(), params: {}, ...(a as object) })), children }) as EventItem;
+
+describe('tile events in a scene without tile layers', () => {
+  // Full tile behaviour (digging, terrain, rewind) is covered in tiles.test.ts.
+  it('Tile at position reads -1 (empty), and Set / Erase tile do nothing', () => {
+    const p = project([
+      ev(
+        [{ type: 'tiles.compareAt', params: { x: 5, y: 5, layer: '', comparison: '=', tile: -1 } }],
+        [
+          { type: 'tiles.set', params: { tile: 3, x: 5, y: 5, layer: '' } },
+          { type: 'tiles.erase', params: { x: 5, y: 5, layer: '' } },
+          { type: 'system.addGlobal', params: { variable: 'Score', value: 1 } },
+        ],
+      ),
+    ]);
+    p.step(2);
+    expect(p.world.eventProblems).toEqual([]);
+    expect(p.world.globals.get('Score')).toBe(2);
+  });
+});
 
 describe('expressions', () => {
   const b = project([]).bundle;

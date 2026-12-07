@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol } from 'electron';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveInside, writeJsonFile } from '@pocket-studio/format/node';
@@ -94,19 +94,28 @@ function createWindow() {
       // New project → playing, through the real UI, timed.
       let newProjectMs: number | null = null;
       let newOk = true;
+      /** The New project step that didn't happen in time, if any. */
+      let newFailedAt: string | null = null;
       if (process.env.PS_PROJECTS_DIR) {
+        const step = async (name: string, js: string, ms: number) => {
+          if (newFailedAt) return;
+          if (!(await poll(js, ms))) newFailedAt = name;
+        };
         await w.webContents.executeJavaScript('window.__editor.stopPlay()');
+        await w.webContents.executeJavaScript('window.__selftestOld = window.__editor; true');
         const t0 = Date.now();
         await w.webContents.executeJavaScript(`document.getElementById('new').click()`);
-        newOk = await poll(`!!document.querySelector('.template-card[data-template="platformer"]')`, 5000);
-        await w.webContents.executeJavaScript(`document.querySelector('.new-project .btn.primary').click()`);
-        newOk = newOk && (await poll(`document.getElementById('project-name').textContent === 'My Game' && !!window.__editor`, 10000));
-        await w.webContents.executeJavaScript(`document.getElementById('play').click()`);
-        newOk = newOk && (await poll('!!(window.__game && window.__game.stats.tick > 0)', 10000));
+        await step('dialog opens', `!!document.querySelector('.template-card[data-template="platformer"]')`, 5000);
+        if (!newFailedAt) await w.webContents.executeJavaScript(`document.querySelector('.new-project .btn.primary').click()`);
+        // A new editor (not the one from before), showing the new project.
+        await step('new project opens', `!!window.__editor && window.__editor !== window.__selftestOld && document.getElementById('project-name').textContent === 'My Game'`, 10000);
+        if (!newFailedAt) await w.webContents.executeJavaScript(`document.getElementById('play').click()`);
+        await step('game starts', '!!(window.__game && window.__game.stats.tick > 0)', 10000);
+        newOk = !newFailedAt;
         newProjectMs = Date.now() - t0;
       }
       const ok = editorOk && gameOk && newOk;
-      console.log(JSON.stringify({ selftest: ok ? 'pass' : 'fail', editorOk, gameOk, newOk, launchToEditorMs, newProjectToPlayingMs: newProjectMs, stats }));
+      console.log(JSON.stringify({ selftest: ok ? 'pass' : 'fail', editorOk, gameOk, newOk, ...(newFailedAt ? { newFailedAt } : {}), launchToEditorMs, newProjectToPlayingMs: newProjectMs, stats }));
       app.exit(ok ? 0 : 1);
     });
   }
@@ -177,7 +186,11 @@ app.whenReady().then(() => {
     return res;
   });
 
-  ipcMain.handle('project:initial', () => readSettings().lastProject ?? exampleProject());
+  // The last project, unless it has been moved or deleted since: then the starter.
+  ipcMain.handle('project:initial', () => {
+    const last = readSettings().lastProject;
+    return last && existsSync(join(last, 'project.json')) ? last : exampleProject();
+  });
 
   createWindow();
   app.on('activate', () => {

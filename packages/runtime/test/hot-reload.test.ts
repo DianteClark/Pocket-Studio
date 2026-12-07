@@ -65,7 +65,13 @@ describe('live editing (hot reload)', () => {
 
   it('new tiles become solid immediately', async () => {
     const r = await running();
-    r.edit((b) => layer(b, 'level').instances.push({ id: 'wall', object: 'grass', x: 96, y: 224 }));
+    // Paint a ground tile at column 6, row 14 (x 96..112, y 224..240), as the editor would.
+    r.edit((b) => {
+      const rows = layer(b, 'level').tiles!.rows;
+      const tokens = rows[14]!.split(' ');
+      tokens[6] = '0';
+      rows[14] = tokens.join(' ');
+    });
     const hero = r.world.getInstance('hero1')!;
     r.input.setKey('ArrowRight', true);
     r.step(60);

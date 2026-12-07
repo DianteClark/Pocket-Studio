@@ -95,6 +95,12 @@ Event sheets are the no-code logic: each event is "when all these conditions are
 
 An object type can have a state machine (`stateMachine` in its object file, format v3): states (Idle, Run, Hurt…), each with its own small event list and optional animation, and arrows (transitions) whose conditions say when to move. Every copy is in exactly one state (`Instance.state`, `stateTime`), saved in snapshots so rewind replays it exactly. Each tick the runner first runs every machine, per copy: arrows leaving the current state (or from "Any state") are checked in order and the first that passes moves it, then the current state's events run with that copy already picked. The scene's event sheet runs after, and can ask about states ("Is in state", "Time in state", `Hero.State`) or force one ("Go to state"). "On entering state" fires the tick a copy enters. Traced conditions carry the `owner` copy, so the debugger can say which arrow was taken, or which condition held it back, for the object being inspected. In the editor, `states-view.ts` draws the diagram and reuses the event sheet view (`EventsView` with an `EventSource`) for each state's events.
 
+## Tiles
+
+A layer can hold a tile grid (`tiles` on the layer, format v4) drawn under its objects. Tiles come from a **tileset** (`tilesets/*.json`): an image cut into a grid, per-tile collision (`solid` or `oneWay`), and **terrains** for auto-tiling. A terrain lists 16 tiles, one per combination of same-terrain neighbours (up 1, right 2, down 4, left 8); painting or erasing re-picks the tile of each changed cell and its neighbours (`fixTerrain` in `packages/format/src/tiles.ts`, shared by the editor and the runtime). Grids are stored one string per row (`"6 14 14 12 . . 2"`), so Git diffs show which rows of a map changed.
+
+At runtime each tile layer is a `TileMap` (`packages/runtime/src/tiles.ts`). Collision checks solid tiles in the cells an object overlaps, through the same `solidOverlapping` as solid objects, so every movement behavior collides with tiles for free; only layers with parallax 1 collide. Events can read and change tiles (*Tile at position*, *Set tile*, *Erase tile*); tile grids are part of snapshots, so rewind restores them, and live edits apply only the cells the editor changed, keeping tiles the game dug out or placed. In the editor, `tiles-model.ts` holds the painting logic (brush, rectangle, flood fill, eyedropper), `tile-palette.ts` the panel and the New tileset dialog.
+
 ## Milestones
 
 | | Milestone | Playable result |
@@ -102,6 +108,6 @@ An object type can have a state machine (`stateMachine` in its object file, form
 | M1 | Foundation: repo, format, runtime core, Electron shell | Test scene of sprites moving at 60 fps, loaded from a project folder |
 | M2 ✓ | First playable editor: platformer engine, scene editor, event sheets, live editing, new projects from starters | A starter platformer with a character moving within 30 s of a new project (measured: ~1.5 s of app time) |
 | M3 ✓ | Debugger, state machines, rewind | The "why didn't it fire?" inspector on real games |
-| M4 | Maps and audio: tilemap editor, sound designer, music studio | Full levels with sound and music, edited while the game runs |
+| M4 | Maps and audio: tilemap editor ✓, sound designer, music studio | Full levels with sound and music, edited while the game runs |
 | M5 | Art tools: pixel + animation editor, paint mode, asset browser | A game whose every asset was made inside the engine |
 | M6 | Content, polish, export: data/dialogue, UI designer, game-feel presets, exporters | A finished game shipped to players |

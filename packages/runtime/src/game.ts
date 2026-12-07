@@ -3,7 +3,7 @@ import { Input } from './input.js';
 import { FixedStep } from './loop.js';
 import { DEG } from './math.js';
 import { Renderer, type Texture } from './renderer.js';
-import { drawObject, loadProjectTextures, TextRenderer, type DrawAssets } from './sprites.js';
+import { drawObject, drawTiles, loadProjectTextures, TextRenderer, type DrawAssets } from './sprites.js';
 import { initialGlobals, World, type Instance } from './world.js';
 import { Timeline } from './rewind.js';
 import { EventTracer } from './events/trace.js';
@@ -87,7 +87,7 @@ export class Game {
 
   /** Load every sprite sheet the project uses. Call before start(). */
   async load(): Promise<void> {
-    await loadProjectTextures(this.renderer, Object.values(this.bundle.objects), this.opts.assetUrl, this.textures);
+    await loadProjectTextures(this.renderer, Object.values(this.bundle.objects), this.opts.assetUrl, this.textures, Object.values(this.bundle.tilesets ?? {}));
   }
 
   /** Start the render loop and keep the canvas sized to its element. */
@@ -127,7 +127,7 @@ export class Game {
    */
   async hotReload(next: ProjectBundle): Promise<void> {
     const bundle = structuredClone(next);
-    await loadProjectTextures(this.renderer, Object.values(bundle.objects), this.opts.assetUrl, this.textures);
+    await loadProjectTextures(this.renderer, Object.values(bundle.objects), this.opts.assetUrl, this.textures, Object.values(bundle.tilesets ?? {}));
     this.bundle = bundle;
     this.world.hotReload(bundle);
     // Snapshots of the future were made with the old project.
@@ -338,7 +338,10 @@ export class Game {
     }
     for (const layer of world.layers) {
       if (!layer.data.visible) continue;
-      r.setCamera(camX * layer.data.parallaxX, camY * layer.data.parallaxY);
+      const lx = camX * layer.data.parallaxX;
+      const ly = camY * layer.data.parallaxY;
+      r.setCamera(lx, ly);
+      if (layer.tiles) drawTiles(r, this.assets, layer.tiles.tileset, layer.tiles.grid, { x: lx, y: ly, width: world.viewWidth, height: world.viewHeight });
       for (const inst of layer.instances) {
         if (!inst.visible || inst.destroyed) continue;
         let x = inst.prevX + (inst.x - inst.prevX) * alpha;

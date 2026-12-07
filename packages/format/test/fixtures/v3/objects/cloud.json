@@ -1,6 +1,6 @@
 {
   "animations": {
-    "grass": {
+    "cloud": {
       "fps": 0,
       "frames": [
         0
@@ -9,13 +9,13 @@
     }
   },
   "behaviors": [],
-  "defaultAnimation": "grass",
+  "defaultAnimation": "cloud",
   "frameHeight": 16,
-  "frameWidth": 16,
-  "id": "grass",
-  "image": "art/floor.png",
+  "frameWidth": 32,
+  "id": "cloud",
+  "image": "art/cloud.png",
   "kind": "sprite",
-  "name": "Grass",
-  "originX": 0,
-  "originY": 0
+  "name": "Cloud",
+  "originX": 0.5,
+  "originY": 0.5
 }

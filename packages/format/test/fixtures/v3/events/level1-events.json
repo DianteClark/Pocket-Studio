@@ -1,0 +1,135 @@
+{
+  "events": [
+    {
+      "id": "intro",
+      "kind": "comment",
+      "text": "Collect every coin. Falling into a pit restarts the level."
+    },
+    {
+      "actions": [
+        {
+          "id": "start-a1",
+          "params": {
+            "value": 0,
+            "variable": "Coins"
+          },
+          "type": "system.setGlobal"
+        },
+        {
+          "id": "start-a2",
+          "params": {
+            "value": "Coin.Count",
+            "variable": "Total"
+          },
+          "type": "system.setGlobal"
+        },
+        {
+          "id": "start-a3",
+          "object": "scoreText",
+          "params": {
+            "text": "\"Coins: \" + Coins + \" / \" + Total"
+          },
+          "type": "text.setText"
+        }
+      ],
+      "children": [],
+      "conditions": [
+        {
+          "id": "start-c",
+          "params": {},
+          "type": "system.onStart"
+        }
+      ],
+      "id": "start",
+      "kind": "event"
+    },
+    {
+      "actions": [
+        {
+          "id": "collect-a1",
+          "object": "coin",
+          "params": {},
+          "type": "object.destroy"
+        },
+        {
+          "id": "collect-a2",
+          "params": {
+            "value": 1,
+            "variable": "Coins"
+          },
+          "type": "system.addGlobal"
+        },
+        {
+          "id": "collect-a3",
+          "object": "scoreText",
+          "params": {
+            "text": "\"Coins: \" + Coins + \" / \" + Total"
+          },
+          "type": "text.setText"
+        }
+      ],
+      "children": [
+        {
+          "actions": [
+            {
+              "id": "all-a",
+              "object": "scoreText",
+              "params": {
+                "text": "\"All \" + Total + \" coins! You did it!\""
+              },
+              "type": "text.setText"
+            }
+          ],
+          "children": [],
+          "conditions": [
+            {
+              "id": "all-c",
+              "params": {
+                "comparison": ">=",
+                "value": "Total",
+                "variable": "Coins"
+              },
+              "type": "system.compareGlobal"
+            }
+          ],
+          "id": "allcoins",
+          "kind": "event"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "collect-c",
+          "object": "hero",
+          "params": {
+            "other": "coin"
+          },
+          "type": "object.onCollision"
+        }
+      ],
+      "id": "collect",
+      "kind": "event"
+    },
+    {
+      "actions": [
+        {
+          "id": "pit-a",
+          "params": {},
+          "type": "system.restartScene"
+        }
+      ],
+      "children": [],
+      "conditions": [
+        {
+          "id": "pit-c",
+          "object": "hero",
+          "params": {},
+          "type": "object.isOutsideScene"
+        }
+      ],
+      "id": "pit",
+      "kind": "event"
+    }
+  ],
+  "id": "level1-events",
+  "name": "Level 1 events"
+}

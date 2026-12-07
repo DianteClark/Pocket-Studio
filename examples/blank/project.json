@@ -1,6 +1,6 @@
 {
   "backgroundColor": "#0e0e16",
-  "formatVersion": 3,
+  "formatVersion": 4,
   "globals": {},
   "name": "My Game",
   "pixelArt": true,

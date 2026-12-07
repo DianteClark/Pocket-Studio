@@ -34,6 +34,7 @@ export { Rng, hashString, parseColor, packColor } from './math.js';
 export {
   drawObject,
   loadImage,
+  drawTiles,
   loadProjectTextures,
   objectSize,
   restingFrame,
@@ -42,3 +43,4 @@ export {
   TextRenderer,
   type DrawAssets,
 } from './sprites.js';
+export { TileMap } from './tiles.js';

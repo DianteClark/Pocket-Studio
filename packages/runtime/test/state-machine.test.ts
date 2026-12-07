@@ -52,6 +52,7 @@ function project(sm = machine()) {
   const box = (id: string, extra: Partial<ObjectFile>): ObjectFile =>
     ({ id, kind: 'box', name: id[0]!.toUpperCase() + id.slice(1), width: 16, height: 16, color: '#fff', originX: 0.5, originY: 1, behaviors: [], ...extra }) as ObjectFile;
   const bundle: ProjectBundle = {
+    tilesets: {},
     project: { formatVersion: 3, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: { Hops: 0 } },
     objects: {
       hero: box('hero', { behaviors: [{ type: 'platformer', props: {} }], variables: { Jumps: 0, Landings: 0 }, stateMachine: sm }),

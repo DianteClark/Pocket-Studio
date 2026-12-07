@@ -20,6 +20,7 @@ const hero: ObjectFile = {
 
 function bundle(): ProjectBundle {
   return {
+    tilesets: {},
     project: { formatVersion: 3, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: {} },
     objects: { tile, hero },
     events: {},
@@ -34,7 +35,7 @@ function bundle(): ProjectBundle {
     },
   };
 }
-const files = { scenes: { s: 'scenes/s.json' }, objects: {}, events: {} };
+const files = { scenes: { s: 'scenes/s.json' }, objects: {}, events: {}, tilesets: {} };
 
 describe('ProjectDoc', () => {
   it('records edits for undo and redo, including the selection', () => {
@@ -62,6 +63,30 @@ describe('ProjectDoc', () => {
     doc.redo();
     expect(doc.find('h1')).toBeUndefined();
     expect(doc.canRedo).toBe(false);
+  });
+
+  it('adds tilesets as new files, and undoes tileset edits like any other', () => {
+    const doc = new ProjectDoc(bundle(), structuredClone(files));
+    doc.addTileset({ id: 'ground', name: 'Ground', image: 'art/g.png', tileWidth: 16, tileHeight: 16, tiles: {} });
+    expect(doc.dirty.has('tilesets/ground.json')).toBe(true);
+    doc.markSaved(['tilesets/ground.json']);
+
+    doc.editTileset('ground', 'Change tile collision', (t) => (t.tiles!['3'] = { solid: 'solid' }));
+    expect(doc.undoLabel).toBe('Change tile collision');
+    expect(doc.pendingWrites().map((w) => w.path)).toEqual(['tilesets/ground.json']);
+    doc.undo();
+    expect(doc.bundle.tilesets.ground!.tiles).toEqual({});
+    doc.redo();
+    expect(doc.bundle.tilesets.ground!.tiles!['3']).toEqual({ solid: 'solid' });
+
+    // Painting tiles is a scene edit: one undo step per stroke.
+    doc.edit('Add tile layer', (s) => s.layers.push({ id: 't', name: 'Tiles', parallaxX: 1, parallaxY: 1, visible: true, instances: [], tiles: { tileset: 'ground', rows: [] } }));
+    doc.begin('Paint tiles');
+    doc.layer('t')!.tiles!.rows = ['0 1'];
+    doc.layer('t')!.tiles!.rows = ['0 1 2'];
+    doc.commit();
+    doc.undo();
+    expect(doc.layer('t')!.tiles!.rows).toEqual([]);
   });
 
   it('ignores edits that change nothing', () => {

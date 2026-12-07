@@ -1,6 +1,6 @@
 {
   "animations": {
-    "wall": {
+    "plank": {
       "fps": 0,
       "frames": [
         0
@@ -11,18 +11,18 @@
   "behaviors": [
     {
       "props": {
-        "oneWay": false
+        "oneWay": true
       },
       "type": "solid"
     }
   ],
-  "defaultAnimation": "wall",
-  "frameHeight": 16,
+  "defaultAnimation": "plank",
+  "frameHeight": 8,
   "frameWidth": 16,
-  "id": "wall",
-  "image": "art/wall.png",
+  "id": "plank",
+  "image": "art/plank.png",
   "kind": "sprite",
-  "name": "Wall",
+  "name": "Plank",
   "originX": 0,
   "originY": 0
 }

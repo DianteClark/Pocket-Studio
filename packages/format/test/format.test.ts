@@ -5,6 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  decodeTiles,
+  encodeTiles,
+  fixTerrain,
+  setTile,
+  tileAt,
+  EMPTY_TILE,
   FORMAT_VERSION,
   MemorySource,
   NewerFormatError,
@@ -21,7 +27,7 @@ const EXAMPLE = fileURLToPath(new URL('../../../examples/test-scene', import.met
 function minimalFiles(overrides: Record<string, unknown> = {}): Record<string, string> {
   const files: Record<string, unknown> = {
     'project.json': {
-      formatVersion: 3,
+      formatVersion: FORMAT_VERSION,
       name: 'T',
       resolution: { width: 100, height: 100 },
       startScene: 's1',
@@ -98,6 +104,18 @@ describe('loadProject', () => {
     for (const path of ['project.json', ...Object.values(files.scenes), ...Object.values(files.objects)]) {
       const text = await readFile(join(EXAMPLE, path), 'utf8');
       expect(stableStringify(JSON.parse(text)), path).toBe(text);
+    }
+  });
+
+  it('every starter loads, and every file in it is in stable form (as the editor would save it)', async () => {
+    for (const name of ['platformer', 'topdown', 'blank']) {
+      const dir = fileURLToPath(new URL(`../../../examples/${name}`, import.meta.url));
+      const { files } = await loadProject(new NodeFileSource(dir));
+      const paths = ['project.json', ...Object.values(files.scenes), ...Object.values(files.objects), ...Object.values(files.events), ...Object.values(files.tilesets)];
+      for (const path of paths) {
+        const text = await readFile(join(dir, path), 'utf8');
+        expect(stableStringify(JSON.parse(text)), `${name}/${path}`).toBe(text);
+      }
     }
   });
 
@@ -214,6 +232,41 @@ describe('format version 2: events, globals, text', () => {
     expect(Object.keys(r.bundle.events)).toEqual(['level1-events']);
   });
 
+  it('upgrades a version 3 project (saved fixture, with a state machine) in memory', async () => {
+    const dir = fileURLToPath(new URL('./fixtures/v3', import.meta.url));
+    const r = await loadProject(new NodeFileSource(dir));
+    expect(r.migrated).toBe(true);
+    expect(r.fromVersion).toBe(3);
+    expect(r.bundle.project.formatVersion).toBe(FORMAT_VERSION);
+    expect(r.bundle.tilesets).toEqual({});
+    expect(r.bundle.objects.hero?.stateMachine?.initial).toBe('playing');
+  });
+
+  it('validates tilesets and tile layers', async () => {
+    const files = minimalFiles({
+      'tilesets/ground.json': {
+        id: 'ground', name: 'Ground', image: 'art/ground.png', tileWidth: 16, tileHeight: 0,
+        tiles: { '3': { solid: 'sticky' }, x: {} },
+        terrains: [{ id: 't', name: 'Dirt', tiles: [1, 2, 3] }],
+      },
+    });
+    const scene = JSON.parse(files['scenes/s1.json']!);
+    scene.layers[0].tiles = { tileset: 'ground', rows: ['0 1 . 2', '0 x'] };
+    scene.layers.push({ id: 'l2', name: 'More', parallaxX: 1, parallaxY: 1, visible: true, instances: [], tiles: { tileset: 'nope', rows: [] } });
+    files['scenes/s1.json'] = JSON.stringify(scene);
+    const err = (await loadProject(new MemorySource(files)).catch((e) => e)) as ProjectLoadError;
+    expect(err.issues.map((i) => `${i.file}|${i.path}|${i.message}`)).toEqual(
+      expect.arrayContaining([
+        'tilesets/ground.json|tileHeight|should be at least 1',
+        'tilesets/ground.json|tiles.3.solid|should be "solid" or "oneWay"',
+        'tilesets/ground.json|tiles.x|keys are tile numbers (0, 1, 2…)',
+        'tilesets/ground.json|terrains[0].tiles|needs 16 tile numbers, one per neighbour combination (has 3)',
+        'scenes/s1.json|layers[0].tiles.rows[1]|"x" isn\'t a tile number (use digits, or "." for empty)',
+        'scenes/s1.json|layers[1].tiles.tileset|no tileset has id "nope"',
+      ]),
+    );
+  });
+
   it('validates state machines', async () => {
     const sm = {
       initial: 'idle',
@@ -309,5 +362,42 @@ describe('node file helpers', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('tile grids', () => {
+  it('decode and encode rows, dropping trailing empties', () => {
+    const g = decodeTiles(['0 1 . 2', '', '. . 5', '']);
+    expect([g.cols, g.rows]).toEqual([4, 4]);
+    expect(tileAt(g, 3, 0)).toBe(2);
+    expect(tileAt(g, 2, 0)).toBe(EMPTY_TILE);
+    expect(tileAt(g, 9, 9)).toBe(EMPTY_TILE);
+    expect(encodeTiles(g)).toEqual(['0 1 . 2', '', '. . 5']);
+  });
+
+  it('grows when setting outside, and does not grow to erase', () => {
+    let g = decodeTiles(['1']);
+    g = setTile(g, 3, 2, 7);
+    expect([g.cols, g.rows]).toEqual([4, 3]);
+    expect(encodeTiles(g)).toEqual(['1', '', '. . . 7']);
+    expect(setTile(g, 10, 10, EMPTY_TILE)).toBe(g);
+  });
+
+  it('auto-tiles terrain from its neighbours', () => {
+    // tiles[mask] = 100 + mask, so the chosen tile shows the mask.
+    const ts = { id: 'ts', name: 'T', image: 'x.png', tileWidth: 16, tileHeight: 16, terrains: [{ id: 'g', name: 'Ground', tiles: Array.from({ length: 16 }, (_, i) => 100 + i) }] };
+    let g = decodeTiles([]);
+    const cells: [number, number][] = [];
+    for (let c = 0; c < 3; c++) for (let r = 1; r < 3; r++) {
+      g = setTile(g, c, r, 100);
+      cells.push([c, r]);
+    }
+    g = fixTerrain(g, ts, cells);
+    // Row 1 is the top (open above), row 2 the bottom. up 1, right 2, down 4, left 8.
+    expect(encodeTiles(g)).toEqual(['', '106 114 112', '103 111 109']);
+    // Dig out the middle top cell: its neighbours update too.
+    g = setTile(g, 1, 1, EMPTY_TILE);
+    g = fixTerrain(g, ts, [[1, 1]]);
+    expect(encodeTiles(g)).toEqual(['', '104 . 104', '103 110 109']);
   });
 });

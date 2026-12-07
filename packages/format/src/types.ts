@@ -6,6 +6,7 @@
  *   scenes/*.json         SceneFile, one per scene
  *   objects/*.json        ObjectFile, one per object type
  *   events/*.json         EventSheetFile, game logic (usually one per scene)
+ *   tilesets/*.json       TilesetFile, an image cut into tiles for tile layers
  *   art/, audio/, ...     assets referenced by relative path
  *   .engine/              caches (never read by the loader, ignored by Git)
  *
@@ -13,7 +14,7 @@
  * so renaming never breaks references.
  */
 
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 export type Id = string;
 export type VarValue = number | string | boolean;
@@ -54,6 +55,48 @@ export interface LayerData {
   parallaxY: number;
   visible: boolean;
   instances: InstanceData[];
+  /** Present on tile layers: a grid of tiles drawn under this layer's instances. */
+  tiles?: TileLayerData;
+}
+
+/**
+ * A grid of tiles, top-left at (0, 0), cells the size of the tileset's tiles.
+ * One string per row so Git diffs show which rows changed: tile numbers
+ * separated by spaces, "." for an empty cell, e.g. "0 1 1 2 . . 16".
+ * Trailing empty cells and rows are left out.
+ */
+export interface TileLayerData {
+  tileset: Id;
+  rows: string[];
+}
+
+export type TileSolidity = 'solid' | 'oneWay';
+
+/** An image cut into a grid of tiles, numbered left to right, top to bottom from 0. */
+export interface TilesetFile {
+  id: Id;
+  name: string;
+  /** Project-relative path to the image. */
+  image: string;
+  tileWidth: number;
+  tileHeight: number;
+  /** Per-tile settings, by tile number. Tiles not listed are decoration (not solid). */
+  tiles?: Record<string, { solid?: TileSolidity }>;
+  /** Auto-tiling: paint the terrain and the right edge/corner tiles are picked for you. */
+  terrains?: TerrainData[];
+}
+
+/**
+ * A terrain picks a tile from which of the 4 neighbours are the same terrain:
+ * `tiles[mask]` where mask = up 1 + right 2 + down 4 + left 8. So tiles[0] is a
+ * lone cell, tiles[15] is surrounded, tiles[14] (right+down+left) has open
+ * sky above: a grass top.
+ */
+export interface TerrainData {
+  id: Id;
+  name: string;
+  /** 16 tile numbers, indexed by neighbour mask. */
+  tiles: number[];
 }
 
 export interface InstanceData {
@@ -236,4 +279,5 @@ export interface ProjectBundle {
   scenes: Record<Id, SceneFile>;
   objects: Record<Id, ObjectFile>;
   events: Record<Id, EventSheetFile>;
+  tilesets: Record<Id, TilesetFile>;
 }
