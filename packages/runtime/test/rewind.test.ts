@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadProject } from '@pocket-studio/format';
 import { NodeFileSource } from '@pocket-studio/format/node';
 import { Input, Timeline, World } from '@pocket-studio/runtime';
+import { msPerTick } from './budget.js';
 
 const STEP = 1 / 60;
 const dir = (name: string) => fileURLToPath(new URL(`../../../examples/${name}`, import.meta.url));
@@ -138,14 +139,12 @@ describe('rewind', () => {
     const world = new World(bundle, bundle.scenes.main!, input);
     for (let i = 0; i < 5000; i++) world.spawn('blob', 20 + (i % 280), 20 + (i % 140));
     const timeline = new Timeline();
-    const t0 = performance.now();
-    const ticks = 120;
-    for (let i = 0; i < ticks; i++) {
+    const ms = msPerTick(() => {
       input.update();
       timeline.record(world, input.current);
       world.step(STEP);
-    }
-    expect((performance.now() - t0) / ticks).toBeLessThan(4);
+    });
+    expect(ms).toBeLessThan(4);
   });
 });
 

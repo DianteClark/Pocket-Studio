@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadProject, type ProjectBundle } from '@pocket-studio/format';
 import { NodeFileSource } from '@pocket-studio/format/node';
 import { FixedStep, Input, Rng, World, packColor } from '@pocket-studio/runtime';
+import { msPerTick } from './budget.js';
 
 const EXAMPLE = fileURLToPath(new URL('../../../examples/test-scene', import.meta.url));
 const example = async (): Promise<ProjectBundle> => (await loadProject(new NodeFileSource(EXAMPLE))).bundle;
@@ -197,12 +198,7 @@ describe('World', () => {
     const b = await example();
     const world = new World(b, b.scenes.main!, new Input());
     for (let i = 0; i < 5000; i++) world.spawn('blob', 20 + (i % 280), 20 + (i % 140));
-    for (let t = 0; t < 10; t++) world.step(STEP); // warm up
-    const t0 = performance.now();
-    const ticks = 120;
-    for (let t = 0; t < ticks; t++) world.step(STEP);
-    const msPerTick = (performance.now() - t0) / ticks;
     // 16.7 ms per frame total; logic should use a small slice of it.
-    expect(msPerTick).toBeLessThan(4);
+    expect(msPerTick(() => world.step(STEP))).toBeLessThan(4);
   });
 });
