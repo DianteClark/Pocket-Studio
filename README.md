@@ -2,7 +2,7 @@
 
 An offline, all-in-one 2D game engine. Open it, and get a character moving on screen in under 30 seconds. Art, maps, sound, music and logic all live in one project and feed the running game live.
 
-> Status: early development (Milestone 2 in progress: the platformer engine works; the editor comes next). Not usable for making games yet.
+> Status: early development (Milestone 2 in progress: the platformer engine and scene editor work; event sheets come next).
 
 ## Goals
 
@@ -24,7 +24,21 @@ npm run editor     # launch the desktop app with the platformer starter
 npm run dev        # or: run the editor UI in your browser at http://localhost:5173
 ```
 
-Run with the arrow keys or WASD and jump with **Space**. **F3** shows performance stats, **F5** restarts, **F8** pauses, and **+1,000** adds a thousand bouncing sprites to stress-test the engine.
+The editor opens on the starter level.
+
+| To… | Do this |
+| --- | --- |
+| Select | Click an object. Shift-click to add more, or drag a box on empty space. |
+| Move | Drag (snaps to the grid; hold **Alt** to place freely). Arrow keys nudge 1 px, **Shift**+arrows a whole cell. |
+| Place | Pick an object in the **Objects** panel, then click or drag in the scene. Right-drag erases. **Esc** to stop. |
+| Edit | Change position, angle, scale and layer in the panel on the right. |
+| Undo / redo | **Ctrl+Z** / **Ctrl+Shift+Z** |
+| Duplicate / delete | **Ctrl+D** / **Delete** |
+| Pan / zoom | Middle-drag, right-drag or **Space**+drag to pan. **Ctrl**+scroll (or pinch) to zoom. **0** fits the whole scene. |
+| Grid snapping | **G** toggles it |
+| Play | **F5** or the **Play** button. Arrow keys / WASD to run, **Space** to jump. **Esc** to stop. |
+
+Changes save automatically.
 
 ## Develop
 

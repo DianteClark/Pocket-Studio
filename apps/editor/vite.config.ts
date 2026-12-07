@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Connect, type Plugin } from 'vite';
-import { resolveInside } from '@pocket-studio/format/node';
+import { resolveInside, writeJsonFile } from '@pocket-studio/format/node';
+import { isWritablePath, type FileWrite } from './src/shared/api.js';
 import { loadProjectResponse } from './src/main/load.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -19,6 +20,21 @@ const MIME: Record<string, string> = {
   '.json': 'application/json',
 };
 
+let lastWrite = 0;
+
+function readBody(req: Connect.IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (c: string) => {
+      body += c;
+      if (body.length > 50_000_000) reject(new Error('Too large'));
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
 /**
  * Lets the editor UI run in a normal browser during development, without
  * Electron: serves the project at /__project/bundle.json and its files at
@@ -26,9 +42,28 @@ const MIME: Record<string, string> = {
  * Point it at any project with PS_PROJECT=/path/to/project.
  */
 function projectServer(): Plugin {
-  const handler: Connect.NextHandleFunction = async (req, res, next) => {
+  const makeHandler = (allowWrite: boolean): Connect.NextHandleFunction => async (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://x');
     try {
+      if (url.pathname === '/write' && req.method === 'POST') {
+        if (!allowWrite) {
+          res.statusCode = 403;
+          res.end('Saving is disabled on this server');
+          return;
+        }
+        const writes = JSON.parse(await readBody(req)) as FileWrite[];
+        for (const w of writes) {
+          if (!isWritablePath(w.path)) {
+            res.statusCode = 403;
+            res.end(`Not allowed to write ${w.path}`);
+            return;
+          }
+        }
+        lastWrite = Date.now();
+        for (const w of writes) await writeJsonFile(projectDir, w.path, w.data);
+        res.end('ok');
+        return;
+      }
       if (url.pathname === '/bundle.json') {
         const body = JSON.stringify(await loadProjectResponse(projectDir));
         res.setHeader('Content-Type', 'application/json');
@@ -54,14 +89,19 @@ function projectServer(): Plugin {
   return {
     name: 'pocket-studio-project',
     configureServer(server) {
-      server.middlewares.use('/__project', handler);
+      // The dev server is for working on a project, so saving is on.
+      server.middlewares.use('/__project', makeHandler(true));
+      // Reload when project files change outside the editor (not from our own saves: the editor already has them).
       server.watcher.add(projectDir);
       server.watcher.on('change', (file) => {
-        if (resolve(file).startsWith(projectDir)) server.ws.send({ type: 'full-reload' });
+        if (!resolve(file).startsWith(projectDir)) return;
+        if (Date.now() - lastWrite < 1500) return;
+        server.ws.send({ type: 'full-reload' });
       });
     },
     configurePreviewServer(server) {
-      server.middlewares.use('/__project', handler);
+      // Preview serves built files; saving only when explicitly allowed (used by the smoke test on a temp copy).
+      server.middlewares.use('/__project', makeHandler(process.env.PS_ALLOW_WRITE === '1'));
     },
   };
 }

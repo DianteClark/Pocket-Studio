@@ -1,0 +1,288 @@
+import type { ObjectFile } from '@pocket-studio/format';
+import { loadImage, restingFrame } from '@pocket-studio/runtime';
+import type { ProjectDoc } from './document.js';
+import type { SceneView } from './scene-view.js';
+
+const h = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> & { className?: string } = {},
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
+  const el = document.createElement(tag);
+  Object.assign(el, props);
+  el.append(...children);
+  return el;
+};
+
+// ======================================================================
+// Objects palette
+// ======================================================================
+
+/** Lists every object type with a thumbnail. Click one to paint it into the scene. */
+export class ObjectPalette {
+  readonly el = h('div', { className: 'palette' });
+  private items = new Map<string, HTMLButtonElement>();
+
+  constructor(
+    private doc: ProjectDoc,
+    private view: SceneView,
+    private assetUrl: (p: string) => string,
+  ) {
+    const objects = Object.values(doc.bundle.objects).sort((a, b) => a.name.localeCompare(b.name));
+    for (const o of objects) {
+      const thumb = h('canvas', { className: 'thumb', width: 64, height: 64 });
+      void drawThumb(thumb, o, assetUrl);
+      const btn = h('button', { className: 'palette-item', title: `${o.name}: click, then click or drag in the scene to place` }, thumb, h('span', {}, o.name));
+      btn.dataset.objectId = o.id;
+      btn.onclick = () => {
+        const current = this.view.tool;
+        this.view.setTool(current.kind === 'paint' && current.objectId === o.id ? { kind: 'select' } : { kind: 'paint', objectId: o.id });
+        this.view.el.focus();
+      };
+      this.items.set(o.id, btn);
+      this.el.append(btn);
+    }
+    this.el.append(h('p', { className: 'panel-hint' }, 'Pick an object, then click or drag to paint. Right-drag erases. Esc to stop.'));
+  }
+
+  sync() {
+    const t = this.view.tool;
+    for (const [id, btn] of this.items) btn.classList.toggle('active', t.kind === 'paint' && t.objectId === id);
+  }
+}
+
+async function drawThumb(c: HTMLCanvasElement, o: ObjectFile, assetUrl: (p: string) => string) {
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  const S = c.width;
+  if (o.kind === 'box') {
+    const k = Math.min((S - 12) / o.width, (S - 12) / o.height, 4);
+    const w = Math.max(4, o.width * k);
+    const hgt = Math.max(4, o.height * k);
+    ctx.fillStyle = o.color;
+    ctx.fillRect((S - w) / 2, (S - hgt) / 2, w, hgt);
+    return;
+  }
+  try {
+    const img = await loadImage(assetUrl(o.image));
+    const cols = Math.max(1, Math.floor(img.width / o.frameWidth));
+    const f = restingFrame(o);
+    const sx = (f % cols) * o.frameWidth;
+    const sy = Math.floor(f / cols) * o.frameHeight;
+    let k = Math.min((S - 8) / o.frameWidth, (S - 8) / o.frameHeight);
+    if (k >= 1) k = Math.floor(k);
+    const w = o.frameWidth * k;
+    const hgt = o.frameHeight * k;
+    ctx.drawImage(img, sx, sy, o.frameWidth, o.frameHeight, Math.round((S - w) / 2), Math.round((S - hgt) / 2), w, hgt);
+  } catch {
+    ctx.fillStyle = '#ff6b7a';
+    ctx.fillText('?', S / 2 - 3, S / 2 + 4);
+  }
+}
+
+// ======================================================================
+// Layers
+// ======================================================================
+
+export class LayersPanel {
+  readonly el = h('div', { className: 'layers' });
+
+  constructor(
+    private doc: ProjectDoc,
+    private view: SceneView,
+  ) {
+    this.render();
+  }
+
+  render() {
+    const rows = [...this.doc.scene.layers].reverse().map((layer) => {
+      const hidden = this.view.hiddenLayers.has(layer.id);
+      const eye = h('button', { className: `eye${hidden ? ' off' : ''}`, title: hidden ? 'Show in editor' : 'Hide in editor', textContent: hidden ? '◌' : '●' });
+      eye.onclick = (e) => {
+        e.stopPropagation();
+        if (hidden) this.view.hiddenLayers.delete(layer.id);
+        else this.view.hiddenLayers.add(layer.id);
+        this.render();
+        this.view.requestDraw();
+      };
+      const count = h('span', { className: 'count' }, String(layer.instances.length));
+      const row = h('div', { className: `layer-row${this.view.activeLayer === layer.id ? ' active' : ''}`, title: 'Click to paint on this layer' }, eye, h('span', { className: 'name' }, layer.name), count);
+      row.dataset.layerId = layer.id;
+      row.onclick = () => {
+        this.view.activeLayer = layer.id;
+        this.render();
+      };
+      return row;
+    });
+    this.el.replaceChildren(...rows);
+  }
+}
+
+// ======================================================================
+// Inspector
+// ======================================================================
+
+interface Field {
+  input: HTMLInputElement | HTMLSelectElement;
+  read: () => string;
+}
+
+/**
+ * Properties of the selection, or of the scene when nothing is selected.
+ * Rebuilt only when what's selected changes; otherwise values update in place
+ * so typing and tabbing between fields isn't interrupted.
+ */
+export class Inspector {
+  readonly el = h('div', { className: 'inspector' });
+  private signature = '';
+  private fields: Field[] = [];
+
+  constructor(
+    private doc: ProjectDoc,
+    private view: SceneView,
+    private onLayersChanged: () => void,
+  ) {
+    this.render();
+  }
+
+  render() {
+    const sel = this.doc.selectedInstances();
+    const sig = sel.length === 0 ? `scene:${this.doc.sceneId}` : sel.map((s) => s.inst.id).join(',');
+    if (sig === this.signature) {
+      for (const f of this.fields) if (document.activeElement !== f.input) f.input.value = f.read();
+      return;
+    }
+    this.signature = sig;
+    this.fields = [];
+    if (sel.length === 0) this.renderScene();
+    else this.renderSelection();
+  }
+
+  private renderScene() {
+    const s = () => this.doc.scene;
+    this.el.replaceChildren(
+      h('h3', {}, 'Scene'),
+      this.text('Name', () => s().name, (v) => this.doc.edit('Rename scene', (sc) => (sc.name = v || sc.name))),
+      this.row(
+        this.number('Width', () => s().width, (v) => this.doc.edit('Resize scene', (sc) => (sc.width = Math.max(16, Math.round(v))))),
+        this.number('Height', () => s().height, (v) => this.doc.edit('Resize scene', (sc) => (sc.height = Math.max(16, Math.round(v))))),
+      ),
+      this.color('Background', () => s().backgroundColor, (v) => this.doc.edit('Scene colour', (sc) => (sc.backgroundColor = v))),
+      h('p', { className: 'panel-hint' }, 'Click an object in the scene to edit it. Drag on empty space to select several.'),
+    );
+  }
+
+  private renderSelection() {
+    const sel = () => this.doc.selectedInstances();
+    const first = sel()[0]!;
+    const type = this.doc.bundle.objects[first.inst.object];
+    const many = sel().length > 1;
+    const all = <T>(get: (i: (typeof first)['inst']) => T, fallback: T): string => {
+      const vals = sel().map((s) => get(s.inst) ?? fallback);
+      return vals.every((v) => v === vals[0]) ? String(vals[0]) : '';
+    };
+    const setAll = (label: string, apply: (i: (typeof first)['inst'], v: number) => void) => (v: number) =>
+      this.doc.edit(label, () => {
+        for (const s of sel()) apply(s.inst, v);
+      });
+    const clean = (v: number) => Math.round(v * 1000) / 1000;
+
+    const layerSelect = h('select', { className: 'field-input' }) as HTMLSelectElement;
+    for (const l of this.doc.scene.layers) layerSelect.append(h('option', { value: l.id, textContent: l.name }));
+    const readLayer = () => {
+      const ids = new Set(sel().map((s) => s.layer.id));
+      return ids.size === 1 ? [...ids][0]! : '';
+    };
+    layerSelect.value = readLayer();
+    layerSelect.onchange = () => {
+      this.doc.edit('Change layer', () => this.doc.moveToLayer(sel().map((s) => s.inst.id), layerSelect.value));
+      this.onLayersChanged();
+    };
+    this.fields.push({ input: layerSelect, read: readLayer });
+
+    const btn = (label: string, title: string, fn: () => void) => {
+      const b = h('button', { className: 'btn small', textContent: label, title });
+      b.onclick = fn;
+      return b;
+    };
+
+    this.el.replaceChildren(
+      h('h3', {}, many ? `${sel().length} objects` : (type?.name ?? first.inst.object)),
+      many ? h('div', { className: 'subtle' }, 'Changes apply to all selected') : h('div', { className: 'subtle mono' }, `id ${first.inst.id}`),
+      this.row(
+        this.number('X', () => all((i) => i.x, 0), setAll('Move', (i, v) => (i.x = clean(v)))),
+        this.number('Y', () => all((i) => i.y, 0), setAll('Move', (i, v) => (i.y = clean(v)))),
+      ),
+      this.row(
+        this.number('Angle°', () => all((i) => i.angle, 0), setAll('Rotate', (i, v) => (i.angle = clean(((v % 360) + 360) % 360) || undefined))),
+        h('div'),
+      ),
+      this.row(
+        this.number('Scale X', () => all((i) => i.scaleX, 1), setAll('Scale', (i, v) => (i.scaleX = v === 1 ? undefined : clean(v)))),
+        this.number('Scale Y', () => all((i) => i.scaleY, 1), setAll('Scale', (i, v) => (i.scaleY = v === 1 ? undefined : clean(v)))),
+      ),
+      h('label', { className: 'field' }, h('span', {}, 'Layer'), layerSelect),
+      h(
+        'div',
+        { className: 'button-row' },
+        btn('To front', 'Draw on top of others in its layer', () => this.doc.edit('Bring to front', () => this.doc.reorder(this.doc.selection, true))),
+        btn('To back', 'Draw behind others in its layer', () => this.doc.edit('Send to back', () => this.doc.reorder(this.doc.selection, false))),
+      ),
+      h(
+        'div',
+        { className: 'button-row' },
+        btn('Duplicate', 'Ctrl+D', () => this.doc.edit('Duplicate', () => this.doc.duplicateSelection(this.view.grid, 0))),
+        btn('Delete', 'Delete', () => this.doc.edit('Delete', () => this.doc.removeInstances([...this.doc.selection]))),
+      ),
+    );
+  }
+
+  private row(...children: Node[]) {
+    return h('div', { className: 'field-row' }, ...children);
+  }
+
+  private number(label: string, read: () => number | string, commit: (v: number) => void) {
+    const input = h('input', { className: 'field-input', type: 'number', step: 'any' }) as HTMLInputElement;
+    const r = () => {
+      const v = read();
+      return v === '' ? '' : String(typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
+    };
+    input.value = r();
+    input.placeholder = '—';
+    input.onchange = () => {
+      const v = Number(input.value);
+      if (input.value.trim() === '' || !Number.isFinite(v)) {
+        input.value = r();
+        return;
+      }
+      commit(v);
+    };
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') input.blur();
+      if (e.key === 'Escape') {
+        input.value = r();
+        input.blur();
+      }
+    };
+    this.fields.push({ input, read: r });
+    return h('label', { className: 'field' }, h('span', {}, label), input);
+  }
+
+  private text(label: string, read: () => string, commit: (v: string) => void) {
+    const input = h('input', { className: 'field-input', type: 'text', value: read() }) as HTMLInputElement;
+    input.onchange = () => commit(input.value.trim());
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') input.blur();
+    };
+    this.fields.push({ input, read });
+    return h('label', { className: 'field' }, h('span', {}, label), input);
+  }
+
+  private color(label: string, read: () => string, commit: (v: string) => void) {
+    const toSix = (c: string) => (c.length === 4 ? `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}` : c.slice(0, 7));
+    const input = h('input', { className: 'field-input color', type: 'color', value: toSix(read()) }) as HTMLInputElement;
+    input.onchange = () => commit(input.value);
+    this.fields.push({ input, read: () => toSix(read()) });
+    return h('label', { className: 'field' }, h('span', {}, label), input);
+  }
+}

@@ -84,11 +84,19 @@ export class Renderer {
   private fboTex: Texture | null = null;
   private filter: number;
 
+  /** Logical size of the view in world units (the game's resolution, or the editor's visible area). */
+  resolution: { width: number; height: number };
+
   constructor(
     readonly canvas: HTMLCanvasElement | OffscreenCanvas,
-    readonly resolution: { width: number; height: number },
-    opts: { pixelArt: boolean },
+    resolution: { width: number; height: number },
+    opts: {
+      pixelArt: boolean;
+      /** Render at `resolution` into an offscreen buffer, then scale up. Defaults to `pixelArt`. */
+      offscreen?: boolean;
+    },
   ) {
+    this.resolution = { ...resolution };
     const gl = canvas.getContext('webgl2', {
       alpha: false,
       antialias: false,
@@ -132,7 +140,7 @@ export class Renderer {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
 
     this.white = this.createTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    if (this.pixelArt) this.createFramebuffer();
+    if (opts.offscreen ?? this.pixelArt) this.createFramebuffer();
   }
 
   /** Upload an image (or raw RGBA pixels) as a texture. */
@@ -158,6 +166,19 @@ export class Renderer {
     }
     this.texture = null; // binding changed
     return new Texture(gl, tex, w, h);
+  }
+
+  /** Change the logical view size (the editor does this when its panel resizes or zooms). */
+  setResolution(width: number, height: number) {
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
+    if (width === this.resolution.width && height === this.resolution.height) return;
+    this.resolution = { width, height };
+    if (this.fbo) {
+      this.gl.deleteFramebuffer(this.fbo);
+      this.fboTex?.dispose();
+      this.createFramebuffer();
+    }
   }
 
   private createFramebuffer() {
@@ -199,7 +220,7 @@ export class Renderer {
   }
 
   /** Start a frame: clear letterbox and scene background, set the camera. */
-  begin(letterbox: string, background: string, cameraX = 0, cameraY = 0) {
+  begin(letterbox: string, background: string, cameraX = 0, cameraY = 0, zoom = 1) {
     const gl = this.gl;
     this.stats.quads = 0;
     this.stats.drawCalls = 0;
@@ -227,16 +248,19 @@ export class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.disable(gl.SCISSOR_TEST);
 
-    this.setCamera(cameraX, cameraY);
+    this.setCamera(cameraX, cameraY, zoom);
   }
 
-  /** Change the camera mid-frame (e.g. per layer for parallax). Flushes queued sprites first. */
-  setCamera(cameraX: number, cameraY: number) {
+  /**
+   * Change the camera mid-frame (e.g. per layer for parallax). Flushes queued sprites first.
+   * `zoom` > 1 magnifies: the view then shows resolution / zoom world units.
+   */
+  setCamera(cameraX: number, cameraY: number, zoom = 1) {
     this.flush();
     const { width, height } = this.resolution;
     // World (y down, origin top-left of the camera) → clip space (y up, -1..1).
-    const sx = 2 / width;
-    const sy = -2 / height;
+    const sx = (2 * zoom) / width;
+    const sy = (-2 * zoom) / height;
     this.gl.uniform4f(this.uView, sx, sy, -1 - cameraX * sx, 1 - cameraY * sy);
   }
 

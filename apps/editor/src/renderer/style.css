@@ -1,12 +1,16 @@
 :root {
   --bg: #14141c;
-  --panel: #1c1c27;
-  --panel-2: #252534;
-  --border: #2f2f42;
+  --stage: #101017;
+  --panel: #1a1a24;
+  --panel-2: #23232f;
+  --panel-3: #2c2c3b;
+  --border: #2c2c3e;
   --text: #e8e8f0;
   --muted: #9a9ab0;
+  --faint: #6c6c84;
   --accent: #6c8cff;
   --accent-2: #8aa3ff;
+  --good: #6be39a;
   --danger: #ff6b7a;
   --radius: 8px;
   color-scheme: dark;
@@ -29,8 +33,18 @@ body {
 
 body {
   display: grid;
-  grid-template-rows: 44px 1fr;
+  grid-template-rows: 44px 1fr 26px;
 }
+
+.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- toolbar */
 
 .toolbar {
   display: flex;
@@ -63,6 +77,7 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .spacer {
@@ -72,9 +87,24 @@ body {
 .group {
   display: flex;
   gap: 4px;
-  padding-left: 8px;
-  border-left: 1px solid var(--border);
 }
+
+.save-status {
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: color 0.3s ease;
+}
+
+.save-status.saved {
+  color: var(--faint);
+}
+
+.save-status.error {
+  color: var(--danger);
+}
+
+/* ---------------------------------------------------------------- buttons */
 
 .btn {
   height: 28px;
@@ -85,19 +115,26 @@ body {
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     background 0.12s ease,
     border-color 0.12s ease,
+    color 0.12s ease,
     transform 0.06s ease;
 }
 
-.btn:hover {
-  background: #2e2e40;
+.btn:hover:not(:disabled) {
+  background: var(--panel-3);
   border-color: #3c3c55;
 }
 
-.btn:active {
+.btn:active:not(:disabled) {
   transform: translateY(1px) scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .btn:focus-visible {
@@ -105,16 +142,47 @@ body {
   outline-offset: 1px;
 }
 
+.btn.icon {
+  width: 30px;
+  padding: 0;
+  font-size: 15px;
+}
+
+.btn.small {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.btn.icon.small {
+  width: 26px;
+  padding: 0;
+}
+
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #0d0f1a;
-  font-weight: 600;
+  font-weight: 650;
 }
 
-.btn.primary:hover {
+.btn.primary:hover:not(:disabled) {
   background: var(--accent-2);
   border-color: var(--accent-2);
+}
+
+.btn.play {
+  min-width: 92px;
+}
+
+.btn.play.stop,
+.btn.play.stop:hover:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn.play.stop:hover:not(:disabled) {
+  filter: brightness(1.1);
 }
 
 .btn.on {
@@ -122,9 +190,289 @@ body {
   color: var(--accent-2);
 }
 
+/* ---------------------------------------------------------------- layout */
+
+.workspace {
+  display: grid;
+  grid-template-columns: 220px 1fr 250px;
+  min-height: 0;
+}
+
+.sidebar {
+  background: var(--panel);
+  overflow-y: auto;
+  min-height: 0;
+  transition: opacity 0.2s ease;
+}
+
+.sidebar.left {
+  border-right: 1px solid var(--border);
+}
+
+.sidebar.right {
+  border-left: 1px solid var(--border);
+}
+
+body.playing .sidebar,
+body.playing .edit-only {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+body.no-project .sidebar,
+body.no-project .edit-only,
+body.no-project #play {
+  visibility: hidden;
+}
+
+.panel {
+  padding: 10px 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.panel-hint {
+  margin: 10px 2px 0;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.subtle {
+  color: var(--faint);
+  font-size: 12px;
+  margin: -4px 0 10px;
+}
+
+/* ---------------------------------------------------------------- palette */
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.palette .panel-hint {
+  grid-column: 1 / -1;
+}
+
+.palette-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 2px 5px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font: 11px/1.2 inherit;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    transform 0.06s ease;
+}
+
+.palette-item:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.palette-item:active {
+  transform: scale(0.96);
+}
+
+.palette-item.active {
+  border-color: var(--accent);
+  background: rgba(108, 140, 255, 0.14);
+  color: var(--text);
+}
+
+.palette-item span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumb {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+/* ---------------------------------------------------------------- layers */
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.layer-row:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.layer-row.active {
+  background: rgba(108, 140, 255, 0.14);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.layer-row .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-row .count {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.eye {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.eye:hover {
+  background: var(--panel-3);
+}
+
+.eye.off {
+  color: var(--faint);
+}
+
+/* ---------------------------------------------------------------- inspector */
+
+.inspector h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.field > span {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.field-input {
+  width: 100%;
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--stage);
+  color: var(--text);
+  font: 12px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  user-select: text;
+  transition: border-color 0.12s ease;
+}
+
+.field-input:hover {
+  border-color: #3c3c55;
+}
+
+.field-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.field-input.color {
+  padding: 2px;
+  height: 30px;
+  cursor: pointer;
+}
+
+select.field-input {
+  font-family: inherit;
+}
+
+.button-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.button-row .btn {
+  flex: 1;
+}
+
+/* ---------------------------------------------------------------- stage */
+
 .stage {
   position: relative;
+  min-width: 0;
   min-height: 0;
+  background: var(--stage);
+}
+
+.scene-view {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  cursor: default;
+}
+
+.scene-view.painting {
+  cursor: crosshair;
+}
+
+.scene-view.panning {
+  cursor: grab;
+}
+
+.scene-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.scene-view .overlay {
+  pointer-events: none;
+}
+
+body.playing .scene-view {
+  visibility: hidden;
 }
 
 #game {
@@ -134,6 +482,24 @@ body {
   height: 100%;
   display: block;
   outline: none;
+  background: var(--bg);
+}
+
+.zoom-controls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(20, 20, 28, 0.8);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(6px);
+}
+
+body.playing .zoom-controls {
+  display: none;
 }
 
 .stats {
@@ -157,7 +523,7 @@ body {
 }
 
 .stats .good {
-  color: #6be39a;
+  color: var(--good);
 }
 
 .stats .warn {
@@ -179,12 +545,30 @@ body {
   border: 1px solid var(--border);
   color: var(--muted);
   pointer-events: none;
+  white-space: nowrap;
   transition: opacity 0.6s ease;
 }
 
+body:not(.playing) .hint,
 .hint.gone {
   opacity: 0;
 }
+
+/* ---------------------------------------------------------------- status bar */
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- errors */
 
 .error {
   position: absolute;
@@ -200,6 +584,7 @@ body {
   border: 1px solid var(--border);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
   user-select: text;
+  z-index: 5;
 }
 
 .error h2 {

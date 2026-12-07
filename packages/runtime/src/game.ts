@@ -1,8 +1,9 @@
 import type { ProjectBundle } from '@pocket-studio/format';
 import { Input } from './input.js';
 import { FixedStep } from './loop.js';
-import { DEG, packColor } from './math.js';
+import { DEG } from './math.js';
 import { Renderer, type Texture } from './renderer.js';
+import { drawObject, loadProjectTextures } from './sprites.js';
 import { World } from './world.js';
 
 export interface GameOptions {
@@ -66,14 +67,7 @@ export class Game {
 
   /** Load every sprite sheet the project uses. Call before start(). */
   async load(): Promise<void> {
-    const paths = new Set<string>();
-    for (const o of Object.values(this.bundle.objects)) if (o.kind === 'sprite') paths.add(o.image);
-    await Promise.all(
-      [...paths].map(async (path) => {
-        const img = await loadImage(this.opts.assetUrl(path));
-        this.textures.set(path, this.renderer.createTexture(img));
-      }),
-    );
+    await loadProjectTextures(this.renderer, Object.values(this.bundle.objects), this.opts.assetUrl, this.textures);
   }
 
   /** Start the render loop and keep the canvas sized to its element. */
@@ -157,25 +151,7 @@ export class Game {
           x = Math.round(x);
           y = Math.round(y);
         }
-        const w = inst.baseWidth * inst.scaleX * (inst.mirrored ? -1 : 1);
-        const h = inst.baseHeight * inst.scaleY;
-        const type = inst.type;
-        if (type.kind === 'sprite') {
-          const tex = this.textures.get(type.image);
-          if (!tex) continue;
-          const cols = Math.max(1, Math.floor(tex.width / type.frameWidth));
-          const f = inst.frame;
-          const fx = (f % cols) * type.frameWidth;
-          const fy = Math.floor(f / cols) * type.frameHeight;
-          r.quad(
-            tex, x, y, w, h, type.originX, type.originY, angle,
-            fx / tex.width, fy / tex.height,
-            (fx + type.frameWidth) / tex.width, (fy + type.frameHeight) / tex.height,
-            WHITE,
-          );
-        } else {
-          r.quad(r.white, x, y, w, h, type.originX, type.originY, angle, 0, 0, 1, 1, boxColor(type.color));
-        }
+        drawObject(r, this.textures, inst.type, x, y, angle, inst.scaleX, inst.scaleY, inst.mirrored, inst.frame);
       }
     }
     r.end();
@@ -202,29 +178,4 @@ export class Game {
     this.stats.drawCalls = this.renderer.stats.drawCalls;
     this.stats.tick = this.world.tick;
   }
-}
-
-const WHITE = packColor(1, 1, 1, 1);
-const colorCache = new Map<string, number>();
-function boxColor(hex: string): number {
-  let c = colorCache.get(hex);
-  if (c === undefined) {
-    const h = hex.replace('#', '');
-    const full = h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
-    const n = (i: number) => parseInt(full.slice(i, i + 2), 16) / 255;
-    c = packColor(n(0), n(2), n(4), full.length === 8 ? n(6) : 1);
-    colorCache.set(hex, c);
-  }
-  return c;
-}
-
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    // Required for WebGL when assets come from another origin (the editor's ps-asset:// scheme).
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Could not load image ${url}`));
-    img.src = url;
-  });
 }

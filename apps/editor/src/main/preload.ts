@@ -5,6 +5,7 @@ const bridge: PocketBridge = {
   chooseProject: () => ipcRenderer.invoke('project:choose'),
   loadProject: (dir) => ipcRenderer.invoke('project:load', dir),
   initialProject: () => ipcRenderer.invoke('project:initial'),
+  writeFiles: (writes) => ipcRenderer.invoke('project:write', writes),
   assetUrl: (path) => `ps-asset://project/${path.split('/').map(encodeURIComponent).join('/')}`,
 };
 

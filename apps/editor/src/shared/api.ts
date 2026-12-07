@@ -2,7 +2,14 @@ import type { Issue, ProjectBundle } from '@pocket-studio/format';
 
 /** Result of loading a project, shared by the Electron and web hosts. */
 export type LoadResponse =
-  | { ok: true; root: string; bundle: ProjectBundle; migrated: boolean }
+  | {
+      ok: true;
+      root: string;
+      bundle: ProjectBundle;
+      migrated: boolean;
+      /** Which file each scene/object id came from. */
+      files: { scenes: Record<string, string>; objects: Record<string, string> };
+    }
   | { ok: false; root: string; error: string; issues: Issue[] };
 
 /** What the preload script exposes to the editor UI as `window.pocket`. */
@@ -13,4 +20,18 @@ export interface PocketBridge {
   /** Last opened project, or the bundled example on first run. */
   initialProject(): Promise<string>;
   assetUrl(path: string): string;
+  /** Save JSON files into the open project (written as stable JSON). */
+  writeFiles(writes: FileWrite[]): Promise<void>;
+}
+
+export interface FileWrite {
+  /** Project-relative path, e.g. "scenes/level1.json". */
+  path: string;
+  data: unknown;
+}
+
+/** Only project data files may be written by the editor UI. */
+export function isWritablePath(path: string): boolean {
+  if (path.includes('..') || path.startsWith('/') || path.includes('\\')) return false;
+  return path === 'project.json' || /^(scenes|objects)\/[A-Za-z0-9 _.-]+\.json$/.test(path);
 }

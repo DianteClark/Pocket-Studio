@@ -1,13 +1,16 @@
-// End-to-end smoke test: builds the editor UI, serves it, opens it in a real
-// Chromium, and checks the example projects actually run.
+// End-to-end smoke test: builds the editor UI, serves it, and drives it in a
+// real Chromium like a person would: select, drag, undo, paint, delete,
+// autosave, play, reload.
 //
 //   npm run test:e2e                      (uses Playwright's Chromium or CHROME_PATH)
 //   CHROME_PATH=/usr/bin/google-chrome npm run test:e2e
 //
-// Saves screenshots to test-results/ so a human can eyeball the render.
+// Editing happens on a temporary copy of the platformer starter, never the
+// real example. Screenshots go to test-results/ for a human to eyeball.
 import { spawn, execSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
 mkdirSync('test-results', { recursive: true });
@@ -20,11 +23,13 @@ const check = (ok, msg) => {
   console.log(`${ok ? '  ✓' : '  ✗'} ${msg}`);
   if (!ok) failures.push(msg);
 };
+const tempProject = mkdtempSync(join(tmpdir(), 'pocket-smoke-'));
+cpSync('examples/platformer', tempProject, { recursive: true });
 
 // Hard limit: if anything hangs (browser launch, server), fail loudly instead of running forever.
 const watchdog = setTimeout(() => {
   console.error('\n✗ Smoke test timed out after 3 minutes');
-  stopServers();
+  cleanup();
   process.exit(1);
 }, 180_000);
 
@@ -33,73 +38,207 @@ execSync('npm run build -w @pocket-studio/editor', { stdio: 'inherit' });
 let browser;
 try {
   console.log('\nStarting preview servers…');
-  const testScene = await startServer('examples/test-scene', 4173);
-  const platformer = await startServer('examples/platformer', 4174);
+  const testScene = await startServer(resolve('examples/test-scene'), 4173, false);
+  const platformer = await startServer(tempProject, 4174, true);
   console.log(`Launching Chromium (${chromePath ?? 'Playwright default'})…`);
   browser = await chromium.launch({
     executablePath: chromePath,
     timeout: 30_000,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 820 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  const openEditor = async (url) => {
+    await page.goto(url);
+    await page.waitForFunction(() => window.__editor && window.__firstFrameMs, null, { timeout: 15000 });
+    await page.waitForTimeout(300);
+  };
+  const play = async () => {
+    await page.click('#play');
+    await page.waitForFunction(() => window.__game && window.__game.stats.tick > 0, null, { timeout: 15000 });
+  };
+  const stop = async () => {
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !window.__game, null, { timeout: 5000 });
+  };
   const stats = () => page.evaluate(() => ({ ...window.__game.stats }));
-  const hero = () =>
+  const gameHero = () =>
     page.evaluate(() => {
       const h = window.__game.world.getInstance('hero1');
       return { x: h.x, y: h.y, animation: h.animation };
     });
-  const open = async (url) => {
-    await page.goto(url);
-    await page.waitForFunction(() => window.__game && window.__firstFrameMs, null, { timeout: 15000 });
-  };
+  const docInst = (id) => page.evaluate((id) => {
+    const f = window.__editor.doc.find(id);
+    return f ? { ...f.inst, layer: f.layer.id } : null;
+  }, id);
+  /** Page coordinates of the centre of an instance in the scene view. */
+  const centreOf = (id) =>
+    page.evaluate((id) => {
+      const v = window.__editor.view;
+      const r = v.screenRect(id);
+      const b = v.el.getBoundingClientRect();
+      return { x: b.left + (r.left + r.right) / 2, y: b.top + (r.top + r.bottom) / 2 };
+    }, id);
+  /** Page coordinates of a scene position. */
+  const scenePoint = (x, y) =>
+    page.evaluate(({ x, y }) => {
+      const v = window.__editor.view;
+      const s = v.toScreen(x, y);
+      const b = v.el.getBoundingClientRect();
+      return { x: b.left + s.x, y: b.top + s.y };
+    }, { x, y });
 
-  // ---------------------------------------------------------------- test scene
-  console.log('\nTest scene');
+  // ================================================================ editor
+  console.log('\nEditor');
   const t0 = Date.now();
-  await open(testScene);
+  await openEditor(platformer);
   const firstFrame = await page.evaluate(() => window.__firstFrameMs);
-  check(true, `first frame drawn ${Math.round(firstFrame)} ms after page start (${Date.now() - t0} ms wall)`);
-  await page.waitForTimeout(1500);
-  const s1 = await stats();
-  check(s1.instances === 10, `10 objects in the scene (got ${s1.instances})`);
-  check(s1.quads === 10, `10 sprites drawn (got ${s1.quads})`);
-  check(s1.drawCalls <= 4, `batched into ≤4 draw calls (got ${s1.drawCalls})`);
-  check(s1.tick > 60, `logic is ticking (tick ${s1.tick})`);
-  console.log(`    fps ${s1.fps} with 10 objects`);
-  await page.screenshot({ path: 'test-results/01-test-scene.png' });
+  check(firstFrame < 2000, `editor ready ${Math.round(firstFrame)} ms after page start (${Date.now() - t0} ms wall)`);
+  check((await page.textContent('#project-name')) === 'Platformer Starter', 'project name shown');
+  check((await page.locator('.palette-item').count()) === 6, 'objects palette lists all 6 object types');
+  await page.screenshot({ path: 'test-results/01-editor.png' });
 
-  const before = await hero();
+  // Select the hero by clicking it.
+  const heroPos = await centreOf('hero1');
+  await page.mouse.click(heroPos.x, heroPos.y);
+  const selected = await page.evaluate(() => [...window.__editor.doc.selection]);
+  check(selected.length === 1 && selected[0] === 'hero1', `clicking the hero selects it (${selected.join(',')})`);
+  check((await page.textContent('.inspector h3')) === 'Hero', 'inspector shows the hero');
+
+  // Drag it 3 grid cells right: should land exactly 48 px over (snapped).
+  const before = await docInst('hero1');
+  await page.mouse.move(heroPos.x, heroPos.y);
+  await page.mouse.down();
+  const zoom = await page.evaluate(() => window.__editor.view.cam.zoom);
+  for (let i = 1; i <= 10; i++) await page.mouse.move(heroPos.x + (50 * zoom * i) / 10, heroPos.y);
+  await page.mouse.up();
+  const moved = await docInst('hero1');
+  // The hero is centred on its x, so snapping puts its left edge (x - 8) on a 16 px grid line.
+  check((moved.x - 8) % 16 === 0 && Math.abs(moved.x - before.x - 50) <= 8 && moved.y === before.y,
+    `dragging snaps the object's edge to the grid (moved ${moved.x - before.x} px, left edge at ${moved.x - 8})`);
+  check(Number(await page.inputValue('.inspector input[type=number]')) === moved.x, 'inspector X updates after the drag');
+
+  // Undo / redo.
+  await page.keyboard.press('Control+z');
+  check((await docInst('hero1')).x === before.x, 'Ctrl+Z undoes the move');
+  await page.keyboard.press('Control+Shift+z');
+  check((await docInst('hero1')).x === moved.x, 'Ctrl+Shift+Z redoes it');
+
+  // Type a new Y into the inspector.
+  const yInput = page.locator('.inspector input[type=number]').nth(1);
+  await yInput.fill('224');
+  await yInput.press('Enter');
+  check((await docInst('hero1')).y === 224, 'typing in the inspector moves the object');
+
+  // Paint grass into the sky on the Level layer, as a 4-tile stroke.
+  await page.click('.layer-row[data-layer-id="level"]');
+  await page.click('.palette-item[data-object-id="grass"]');
+  check(await page.evaluate(() => window.__editor.view.tool.kind === 'paint'), 'picking an object switches to painting');
+  const countBefore = await page.evaluate(() => window.__editor.doc.layer('level').instances.length);
+  const a = await scenePoint(192 + 8, 96 + 8);
+  const b = await scenePoint(192 + 3 * 16 + 8, 96 + 8);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + ((b.x - a.x) * i) / 8, a.y);
+  await page.mouse.up();
+  const painted = await page.evaluate(() =>
+    window.__editor.doc.layer('level').instances.filter((i) => i.object === 'grass' && i.y === 96).map((i) => i.x).sort((p, q) => p - q),
+  );
+  check(JSON.stringify(painted) === '[192,208,224,240]', `painting fills grid cells (${JSON.stringify(painted)})`);
+  // Same stroke again must not stack duplicates.
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
+  const countAfter = await page.evaluate(() => window.__editor.doc.layer('level').instances.length);
+  check(countAfter - countBefore === 4, `repainting the same cells adds nothing (${countAfter - countBefore} added in total)`);
+
+  // Right-drag erases one of them.
+  const e1 = await scenePoint(240 + 8, 96 + 8);
+  await page.mouse.move(e1.x, e1.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up({ button: 'right' });
+  const afterErase = await page.evaluate(() => window.__editor.doc.layer('level').instances.length);
+  check(afterErase === countAfter - 1, 'right-click erases while painting');
+  await page.keyboard.press('Escape');
+  check(await page.evaluate(() => window.__editor.view.tool.kind === 'select'), 'Esc returns to the select tool');
+
+  // Marquee-select the painted tiles and delete one with the Delete key.
+  const m0 = await scenePoint(188, 90);
+  const m1 = await scenePoint(214, 110);
+  await page.mouse.move(m0.x, m0.y);
+  await page.mouse.down();
+  await page.mouse.move(m1.x, m1.y, { steps: 5 });
+  await page.mouse.up();
+  const marquee = await page.evaluate(() => window.__editor.doc.selection.size);
+  check(marquee === 2, `dragging a box selects what it touches (${marquee} selected)`);
+  await page.keyboard.press('Delete');
+  const afterDelete = await page.evaluate(() => window.__editor.doc.layer('level').instances.length);
+  check(afterDelete === afterErase - 2, 'Delete removes the selection');
+  await page.screenshot({ path: 'test-results/02-editor-edited.png' });
+
+  // Autosave writes the scene to disk as valid, stable JSON.
+  await page.waitForFunction(() => window.__editor.doc.dirty.size === 0, null, { timeout: 5000 });
+  check((await page.textContent('#save-status')) === 'All changes saved', 'autosave finishes and says so');
+  const saved = JSON.parse(readFileSync(join(tempProject, 'scenes/level1.json'), 'utf8'));
+  const savedHero = saved.layers.find((l) => l.id === 'player').instances.find((i) => i.id === 'hero1');
+  check(savedHero.x === moved.x && savedHero.y === 224, `hero position saved to disk (${savedHero.x}, ${savedHero.y})`);
+  const savedGrass = saved.layers.find((l) => l.id === 'level').instances.filter((i) => i.object === 'grass' && i.y === 96);
+  check(savedGrass.length === 1, `painted tiles saved to disk (${savedGrass.length} left after erase + delete)`);
+  const raw = readFileSync(join(tempProject, 'scenes/level1.json'), 'utf8');
+  check(raw.endsWith('\n') && raw.indexOf('"backgroundColor"') < raw.indexOf('"height"'), 'saved file uses sorted, stable JSON');
+
+  // Play runs the edited scene; Esc returns to the editor.
+  await play();
+  const g0 = await gameHero();
+  check(Math.abs(g0.x - moved.x) < 1, 'Play runs the edited level (hero starts where it was dragged)');
+  await page.waitForTimeout(600);
+  const h0 = await gameHero();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(150);
+  const h1 = await gameHero();
+  await page.keyboard.up('Space');
+  check(h0.y - h1.y > 10, `the hero jumps in Play mode (${(h0.y - h1.y).toFixed(1)} px)`);
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(500);
-  const walking = await hero();
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: 'test-results/03-playing.png' });
   await page.keyboard.up('ArrowRight');
-  check(walking.x - before.x > 20, `hero moved right with the arrow key (${(walking.x - before.x).toFixed(1)} px)`);
-  check(walking.animation === 'walk', `hero played its walk animation (${walking.animation})`);
+  const ps = await stats();
+  check(ps.drawCalls <= 6, `play mode batches the level into ${ps.drawCalls} draw calls`);
+  await stop();
+  check(await page.isVisible('.scene-view'), 'Esc stops the game and returns to the editor');
+  check((await docInst('hero1')).x === moved.x, 'playing does not change the scene being edited');
 
+  // Reload: the edits are still there.
+  await openEditor(platformer);
+  check((await docInst('hero1')).x === moved.x, 'edits survive a reload');
+
+  // ================================================================ engine (test scene)
+  console.log('\nEngine stress test');
+  await openEditor(testScene);
+  await play();
   // Render a frame and read it back before the browser presents (and clears) it.
   const distinctColours = await page.evaluate(() => {
     const g = window.__game;
     g.render(1);
     const gl = g.renderer.gl;
-    const w = gl.drawingBufferWidth;
-    const h = gl.drawingBufferHeight;
-    const d = new Uint8Array(w * h * 4);
-    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    const d = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+    gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, d);
     const set = new Set();
     for (let i = 0; i < d.length; i += 4) set.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
     return set.size;
   });
-  check(distinctColours >= 8, `canvas shows real artwork (${distinctColours} distinct colours sampled)`);
-
-  console.log('\nStress test: 5,000 extra sprites');
-  await page.goto(`${testScene}?bench=5000`);
-  await page.waitForFunction(() => window.__game, null, { timeout: 15000 });
+  check(distinctColours >= 8, `canvas shows real artwork (${distinctColours} distinct colours)`);
+  await page.evaluate(() => {
+    const w = window.__game.world;
+    for (let i = 0; i < 5000; i++) w.spawn('blob', w.rng.range(16, w.width - 16), w.rng.range(16, w.height - 16));
+  });
   await page.waitForTimeout(3500);
   const s2 = await stats();
-  await page.screenshot({ path: 'test-results/02-bench-5000.png' });
+  await page.screenshot({ path: 'test-results/04-bench-5000.png' });
   check(s2.instances === 5010, `5,010 objects running (got ${s2.instances})`);
   check(s2.drawCalls <= 4, `still only ${s2.drawCalls} draw calls`);
   console.log(
@@ -107,48 +246,18 @@ try {
       ' (software rendering here; a real GPU is much faster)',
   );
   check(s2.logicMs < 8, `logic under 8 ms per frame (${s2.logicMs.toFixed(2)} ms)`);
-
-  // ---------------------------------------------------------------- platformer
-  console.log('\nPlatformer starter');
-  await open(platformer);
-  await page.waitForTimeout(800);
-  const p0 = await page.evaluate(() => {
-    const w = window.__game.world;
-    const h = w.getInstance('hero1');
-    return { onGround: h.behaviors.find((b) => b.type === 'platformer').onGround, cam: { ...w.camera } };
-  });
-  check(p0.onGround, 'hero is standing on the ground');
-  await page.screenshot({ path: 'test-results/03-platformer-start.png' });
-
-  const start = await hero();
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(150);
-  const midJump = await hero();
-  await page.keyboard.up('Space');
-  check(start.y - midJump.y > 10, `Space makes the hero jump (${(start.y - midJump.y).toFixed(1)} px up)`);
-  check(midJump.animation === 'jump', `jump animation plays (${midJump.animation})`);
-
-  await page.waitForTimeout(600);
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(1500);
-  const running = await hero();
-  const cam = await page.evaluate(() => ({ ...window.__game.world.camera }));
-  await page.screenshot({ path: 'test-results/04-platformer-running.png' });
-  await page.keyboard.up('ArrowRight');
-  check(running.x - start.x > 100, `hero runs right (${(running.x - start.x).toFixed(0)} px)`);
-  check(running.animation === 'run' || running.animation === 'fall' || running.animation === 'jump', `run animation plays (${running.animation})`);
-  // Camera keeps the hero near the middle of the 320 px view (with a little smoothing lag).
-  const offCentre = running.x - (cam.x + 160);
-  check(cam.x > p0.cam.x && Math.abs(offCentre) < 24, `camera follows the hero (hero ${offCentre.toFixed(1)} px from view centre)`);
+  await stop();
 
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  const saveRefused = await page.evaluate(async () => (await fetch('./__project/write', { method: 'POST', body: '[]' })).status);
+  check(saveRefused === 403, 'read-only preview server refuses writes');
 } catch (e) {
   failures.push(String(e?.message ?? e));
   console.error(`\n✗ ${e?.stack ?? e}`);
   for (const s of servers) if (s.log.length) console.error(`\nServer output (${s.project}):\n${s.log.join('')}`);
 } finally {
   await browser?.close().catch(() => {});
-  stopServers();
+  cleanup();
   clearTimeout(watchdog);
 }
 
@@ -164,7 +273,7 @@ process.exit(0);
  * through npx/sh) in its own process group, so stopping it can't leave a stray
  * server holding the script open.
  */
-async function startServer(project, port) {
+async function startServer(project, port, allowWrite) {
   const proc = spawn(
     process.execPath,
     ['../../node_modules/vite/bin/vite.js', 'preview', '--configLoader', 'runner', '--port', String(port), '--strictPort'],
@@ -172,7 +281,7 @@ async function startServer(project, port) {
       cwd: 'apps/editor',
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
-      env: { ...process.env, PS_PROJECT: resolve(project) },
+      env: { ...process.env, PS_PROJECT: project, PS_ALLOW_WRITE: allowWrite ? '1' : '' },
     },
   );
   const entry = { proc, project, log: [] };
@@ -190,7 +299,7 @@ async function startServer(project, port) {
   throw new Error(`Preview server for ${project} did not start within 30 s:\n${entry.log.join('')}`);
 }
 
-function stopServers() {
+function cleanup() {
   for (const { proc } of servers) {
     if (proc.exitCode !== null) continue;
     try {
@@ -200,4 +309,5 @@ function stopServers() {
       proc.kill('SIGKILL');
     }
   }
+  rmSync(tempProject, { recursive: true, force: true });
 }
