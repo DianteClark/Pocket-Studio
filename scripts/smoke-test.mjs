@@ -413,6 +413,65 @@ try {
   check(!resumed.paused && resumed.end < live.tick && resumed.end === resumed.tick, `▶ continues from the rewound moment (recording now ends at ${resumed.end})`);
   await stop();
 
+  // ================================================================ debugger
+  console.log('\nDebugger');
+  await page.keyboard.press('Control+1');
+  await play();
+  await page.waitForFunction(() => window.__game.world.tick > 20);
+  const heroOnScreen = await page.evaluate(() => {
+    const g = window.__game;
+    const r = g.screenRectOf(g.world.getInstance('hero1'));
+    const c = document.getElementById('game').getBoundingClientRect();
+    return { x: c.left + r.left + r.width / 2, y: c.top + r.top + r.height / 2 };
+  });
+  await page.mouse.click(heroOnScreen.x, heroOnScreen.y);
+  await page.waitForSelector('.debug-target');
+  check((await page.textContent('.debug-target b')) === 'Hero', 'clicking the hero in the game inspects it');
+  check(await page.isVisible('#debug-box'), 'the inspected object is outlined in the game');
+  const why = await page.textContent('.debug');
+  check(/Event 2.*didn’t run/s.test(why) && /Not touching any Coin; nearest \(coin\d+\) is [\d.]+ px away/.test(why), 'the debugger explains why event 2 didn’t run, with the distance');
+  await page.screenshot({ path: 'test-results/09-debugger.png' });
+
+  // Click the event in the debugger: the sheet opens beside the game with live marks.
+  await page.click('.why-row:has-text("Event 2")');
+  await page.waitForSelector('.events-view.live');
+  await page.waitForTimeout(300);
+  check(await page.isVisible('.scene-view') === false && await page.isVisible('.events-view'), 'clicking an event in the debugger shows it in the sheet');
+  check((await page.locator('.ace.condition.cond-false').count()) >= 2, 'conditions are marked ✓ / ✗ live in the sheet');
+  check((await page.textContent('.ev-event[data-id="start"] .ev-runs')) === '×1', 'events show how many times they ran');
+
+  // Breakpoint on "collect": pause the moment a coin is picked up.
+  const collectGutter = '.ev-event[data-id="collect"] > .ev-row .ev-gutter';
+  await page.hover(collectGutter);
+  await page.click(`${collectGutter} .bp-tool`);
+  check(await page.isVisible(`${collectGutter}.bp .ev-bp`), 'a breakpoint dot appears on the event');
+  await page.evaluate(() => {
+    const w = window.__game.world;
+    const coin = w.instancesOf('coin')[0];
+    const hero = w.getInstance('hero1');
+    hero.x = coin.x;
+    hero.y = coin.y + 8;
+  });
+  await page.waitForFunction(() => window.__game.paused && window.__game.breakpointHit, null, { timeout: 5000 });
+  await page.waitForTimeout(200);
+  check((await page.textContent('#tl-label')).includes('Breakpoint: event 2 ran'), `the game pauses at the breakpoint (${await page.textContent('#tl-label')})`);
+  check(await page.isVisible('.debug-break'), 'the debugger says which breakpoint paused the game');
+  check((await page.evaluate(() => window.__game.globals.get('Coins'))) === 1, 'paused right after the event ran (Coins = 1)');
+  await page.screenshot({ path: 'test-results/10-breakpoint.png' });
+
+  // Rewind one frame: the debugger now shows the moment before the pickup.
+  await page.click('#game');
+  await page.keyboard.press('Comma');
+  await page.waitForTimeout(250);
+  check((await page.evaluate(() => window.__game.globals.get('Coins'))) === 0, 'rewinding a frame undoes the pickup');
+  await page.hover(collectGutter);
+  await page.click(`${collectGutter} .bp-tool`);
+  await page.click('#game');
+  await page.keyboard.press('F8');
+  await page.waitForFunction(() => !window.__game.paused, null, { timeout: 3000 });
+  check(true, 'F8 continues');
+  await stop();
+
   // ================================================================ engine (test scene)
   console.log('\nEngine stress test');
   await openEditor(testScene);

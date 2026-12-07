@@ -1,5 +1,6 @@
 import { Game } from '@pocket-studio/runtime';
 import type { FileWrite, LoadResponse } from '../shared/api.js';
+import { DebugPanel } from './editor/debug-panel.js';
 import { ProjectDoc } from './editor/document.js';
 import { EventsView, GlobalsPanel } from './editor/events-view.js';
 import { Inspector, LayersPanel, ObjectPalette } from './editor/panels.js';
@@ -27,6 +28,12 @@ export class App {
   private inspector: Inspector;
   readonly events: EventsView;
   private globals: GlobalsPanel;
+  readonly debug: DebugPanel;
+  /** Events that pause the game when they run. Kept for this editing session, not saved. */
+  readonly breakpoints = new Set<string>();
+  private lastDebugRefresh = 0;
+  private lastDebugTick = -1;
+  private handledHit: object | null = null;
   /** Which editor is showing in the middle. */
   mode: 'scene' | 'events' = 'scene';
   private game: Game | null = null;
@@ -54,7 +61,24 @@ export class App {
     $('palette').replaceChildren(this.palette.el);
     $('layers').replaceChildren(this.layers.el);
     $('inspector').replaceChildren(this.inspector.el);
-    this.events = new EventsView(this.doc, host.assetUrl);
+    this.events = new EventsView(this.doc, host.assetUrl, {
+      has: (id) => this.breakpoints.has(id),
+      toggle: (id) => {
+        if (this.breakpoints.has(id)) this.breakpoints.delete(id);
+        else this.breakpoints.add(id);
+        const bps = this.game?.tracer.breakpoints;
+        if (bps) {
+          bps.clear();
+          for (const b of this.breakpoints) bps.add(b);
+        }
+      },
+    });
+    this.debug = new DebugPanel(this.doc, host.assetUrl, {
+      jumpToEvent: (eventId, aceId) => this.jumpToEvent(eventId, aceId),
+      continue: () => this.togglePause(),
+    });
+    $('debug-host').replaceChildren(this.debug.el);
+    this.bindGamePicking();
     this.globals = new GlobalsPanel(this.doc);
     $('events-host').replaceChildren(this.events.el);
     for (const tab of document.querySelectorAll<HTMLButtonElement>('.stage-tabs .tab')) {
@@ -300,6 +324,9 @@ export class App {
       (window as unknown as { __game?: Game }).__game = game;
       await game.load();
       if (this.game !== game) return; // stopped while loading
+      for (const b of this.breakpoints) game.tracer.breakpoints.add(b);
+      this.debug.reset();
+      $('debug-host').hidden = false;
       game.start();
       this.showPlayProblems(game);
       cancelAnimationFrame(this.timelineRaf);
@@ -327,6 +354,9 @@ export class App {
     $('game').hidden = true;
     $('stats').hidden = true;
     $('play-problems').hidden = true;
+    $('debug-host').hidden = true;
+    $('debug-box').hidden = true;
+    this.events.clearActivity();
     $('play').textContent = '▶ Play';
     $('play').classList.remove('stop');
     clearTimeout(this.statsTimer);
@@ -389,7 +419,10 @@ export class App {
     const past = g.inPast;
     $('timeline').classList.toggle('past', past);
     const secs = (t: number) => `${(t / 60).toFixed(2)} s`;
-    const label = g.replaying
+    const hit = g.paused ? g.breakpointHit : null;
+    const label = hit
+      ? `Breakpoint: event ${this.events.numberOf(hit.eventId)} ran · ${secs(g.world.tick)}`
+      : g.replaying
       ? `Replaying ${secs(g.world.tick)}`
       : g.paused
         ? past
@@ -400,8 +433,67 @@ export class App {
     $('tl-toggle').textContent = g.paused || g.replaying ? '▶' : '⏸';
     $('tl-toggle').title = g.paused && past ? 'Continue playing from here: what happened after this is discarded (F8)' : 'Pause / resume (F8)';
     $('tl-replay').hidden = !(g.paused && past);
+    if (g.breakpointHit && g.breakpointHit !== this.handledHit) {
+      this.handledHit = g.breakpointHit;
+      this.jumpToEvent(g.breakpointHit.eventId);
+    }
+    this.refreshDebug(g);
     this.timelineRaf = requestAnimationFrame(this.updateTimeline);
   };
+
+  /** Update the debugger, the sheet's live marks and the highlight box (a few times a second, or on every rewind step). */
+  private refreshDebug(g: Game) {
+    const now = performance.now();
+    const moved = g.world.tick !== this.lastDebugTick;
+    if (!(moved && (g.paused || now - this.lastDebugRefresh > 120))) {
+      this.placeDebugBox(g);
+      return;
+    }
+    this.lastDebugRefresh = now;
+    this.lastDebugTick = g.world.tick;
+    this.debug.update(g);
+    if (this.mode === 'events') this.events.showActivity(g.lastTrace, g.tracer.runs);
+    this.placeDebugBox(g);
+  }
+
+  private placeDebugBox(g: Game) {
+    const box = $('debug-box');
+    const inst = this.debug.target ? g.world.getInstance(this.debug.target) : undefined;
+    if (!inst) {
+      box.hidden = true;
+      return;
+    }
+    const canvas = $('game').getBoundingClientRect();
+    const stage = $('stage').getBoundingClientRect();
+    const r = g.screenRectOf(inst);
+    box.hidden = false;
+    box.style.left = `${canvas.left - stage.left + r.left - 2}px`;
+    box.style.top = `${canvas.top - stage.top + r.top - 2}px`;
+    box.style.width = `${r.width + 4}px`;
+    box.style.height = `${r.height + 4}px`;
+  }
+
+  /** Click an object in the running game to inspect it in the debugger (and select it in the editor). */
+  private bindGamePicking() {
+    const canvas = $('game');
+    canvas.addEventListener('pointerdown', (e) => {
+      const g = this.game;
+      if (!g) return;
+      const r = canvas.getBoundingClientRect();
+      const inst = g.instanceAt(e.clientX - r.left, e.clientY - r.top);
+      this.debug.setTarget(inst?.id ?? null);
+      if (inst && this.doc.find(inst.id)) this.doc.setSelection([inst.id]);
+      this.lastDebugTick = -1; // refresh now
+    });
+  }
+
+  /** Show an event (and optionally one of its conditions/actions) in the sheet, next to the game. */
+  jumpToEvent(eventId: string, aceId?: string) {
+    if (this.game && !this.split) this.setSplit(true);
+    if (this.mode !== 'events') this.setMode('events');
+    this.events.reveal(aceId ?? eventId);
+    this.lastDebugTick = -1;
+  }
 
   /** Tell the player (gently) when some events were skipped because they have problems. */
   private showPlayProblems(game: Game) {

@@ -2,7 +2,7 @@
 
 An offline, all-in-one 2D game engine. Open it, and get a character moving on screen in under 30 seconds. Art, maps, sound, music and logic all live in one project and feed the running game live.
 
-> Status: early development. Milestone 2 (first playable editor) is complete: you can make small games. Milestone 3 in progress: rewind works; the debugger and state machines are next.
+> Status: early development. Milestone 2 (first playable editor) is complete: you can make small games. Milestone 3 in progress: rewind and the debugger work; visual state machines are next.
 
 ## Goals
 
@@ -40,6 +40,7 @@ The editor opens on the starter level. **New…** (Ctrl+N) starts a fresh projec
 | Tune behaviors | Select an object: under **every copy** you can change its behaviors (speed, jump strength, gravity…) and variables, or add new ones. |
 | Play | **F5** or the **Play** button. Arrow keys / WASD to run, **Space** to jump. **Esc** to stop. **P** plays from the mouse position. |
 | Rewind | While playing, the bar at the bottom records the last 30 seconds. **F8** pauses; drag the bar to rewind; **,** / **.** step one frame (Shift for 10). **▶** continues from that moment; **⟳ Replay** plays your recorded moves again with any changes you've made since, so you can rewind, tweak the jump, and watch the same attempt. |
+| Debug | While playing, **click any object in the game**. The debugger (right) lists every event about it and, for each condition, whether it was true for that object and why, with the real values: *"Not touching any Coin; nearest is 106 px away"*, *"Y = 230.5, needs > 288"*. In the event sheet, conditions get live ✓ / ✗ marks, events that just ran glow, and each shows how often it has run. Hover an event's number and click **●** to pause the game whenever it runs (a breakpoint). Works on rewound frames too. |
 | Edit while playing | While playing, click **⧉ Edit while playing**: the editor and game sit side by side and every change (moving things, painting, tuning behaviors, editing events, undo) applies to the running game without restarting. Click the game to control it again. |
 
 Changes save automatically.

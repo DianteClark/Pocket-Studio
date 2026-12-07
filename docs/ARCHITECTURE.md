@@ -72,6 +72,10 @@ Stable ids for everything, sorted pretty-printed JSON, a format version with aut
 
 While a game runs, the editor can sit beside it. Every edit goes through the same document model as always, and the running game receives the edited project: `World.hotReload` compares it with what's running and patches only what changed. Moved objects move; new ones appear; deleted ones vanish; collected coins stay collected; object types swap in place, with behaviors rebuilt but keeping their momentum (`getState`/`setState`); edited events recompile; global variables keep their current values, and new ones start at their starting value. Nothing restarts.
 
+## Debugger
+
+`EventTracer` (`packages/runtime/src/events/trace.ts`) records, per tick, which events were checked and ran, every condition's result, and for object conditions each object's verdict with a plain-language explanation built from the real values. Conditions write explanations only when tracing (`ctx.check`), and stop once a condition's record holds 64 objects, so tracing stays within the logic budget. Rewind re-creates traces for past ticks (with run counts and breakpoints paused). In the editor, `debug-model.ts` turns a trace into "why" rows for one object; `debug-panel.ts` shows them; the event sheet shows live ✓/✗ marks, glows and run counts; breakpoints pause the game the tick an event runs.
+
 ## Rewind
 
 `Timeline` (`packages/runtime/src/rewind.ts`) records the controls held each tick (a few bytes) and a full `World.saveState()` snapshot every 30 ticks, for the last 30 seconds. Seeking restores the nearest snapshot before the target and re-simulates the recorded input; because the engine is deterministic, the result is identical. Anything stateful must therefore be saveable: behaviors via `getState`/`setState`, stateful event conditions via `CompileInfo.state()` (never closure variables), and rebuilding behaviors must not consume random numbers. **Replay** plays the recorded input again against the current project, so a live edit made after rewinding shows its effect on the same attempt.
@@ -93,7 +97,7 @@ Event sheets are the no-code logic: each event is "when all these conditions are
 | --- | --- | --- |
 | M1 | Foundation: repo, format, runtime core, Electron shell | Test scene of sprites moving at 60 fps, loaded from a project folder |
 | M2 ✓ | First playable editor: platformer engine, scene editor, event sheets, live editing, new projects from starters | A starter platformer with a character moving within 30 s of a new project (measured: ~1.5 s of app time) |
-| M3 | Debugger, state machines, rewind ✓ | The "why didn't it fire?" inspector on real games |
+| M3 | Debugger ✓, state machines, rewind ✓ | The "why didn't it fire?" inspector on real games |
 | M4 | Maps and audio: tilemap editor, sound designer, music studio | Full levels with sound and music, edited while the game runs |
 | M5 | Art tools: pixel + animation editor, paint mode, asset browser | A game whose every asset was made inside the engine |
 | M6 | Content, polish, export: data/dialogue, UI designer, game-feel presets, exporters | A finished game shipped to players |

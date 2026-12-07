@@ -13,6 +13,7 @@ export {
 export { overlaps, moveX, moveY, isOnGround, type Bounds } from './collision.js';
 export { clampCamera, initialGlobals, type WorldState, type InstanceState } from './world.js';
 export { Timeline } from './rewind.js';
+export { EventTracer, type TickTrace, type ConditionCheck, type InstanceCheck } from './events/trace.js';
 export {
   CONDITIONS,
   ACTIONS,

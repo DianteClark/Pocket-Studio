@@ -4,6 +4,7 @@ import { DEFAULT_ACTIONS } from '../input.js';
 import type { PlatformerBehavior } from '../behaviors.js';
 import type { Instance, World } from '../world.js';
 import { compare, compileExpr, toNumber, toText, type Compiled, type ExprContext, type ExprEnv, type Value } from './expr.js';
+import { fmt, needs, type ConditionCheck, type EventTracer } from './trace.js';
 
 /**
  * Every condition and action events can use. Each entry describes itself
@@ -70,6 +71,9 @@ export interface EventContext extends ExprContext {
   /** Replace the picked instances of an object type for the rest of this event. */
   pick(objectId: string, list: Instance[]): void;
   requestScene(sceneId: string | null): void;
+  /** When tracing: the record of the condition being checked right now. */
+  check: ConditionCheck | null;
+  tracer: EventTracer | null;
 }
 
 export type ConditionFn = (ctx: EventContext, negated: boolean) => boolean;
@@ -108,11 +112,54 @@ const comparison: ParamDef = { id: 'comparison', name: 'Comparison', type: 'comp
 const ex = (p: CompiledParams, id: string) => p[id] as Compiled;
 const str = (p: CompiledParams, id: string) => String(p[id] ?? '');
 
-/** Filter the picked instances of the condition's object, respecting "inverted". */
-function filterPicked(ctx: EventContext, objectId: string, negated: boolean, test: (i: Instance) => boolean): boolean {
-  const list = ctx.picked(objectId).filter((i) => !i.destroyed && test(i) !== negated);
+/**
+ * Filter the picked instances of the condition's object, respecting "inverted".
+ * `test` may return [result, explanation]; when tracing, each instance's
+ * verdict and explanation is recorded for the debugger.
+ */
+function filterPicked(ctx: EventContext, objectId: string, negated: boolean, test: (i: Instance) => boolean | [boolean, string]): boolean {
+  const list: Instance[] = [];
+  const check = ctx.check;
+  try {
+    for (const i of ctx.picked(objectId)) {
+      if (i.destroyed) continue;
+      // Once the record is full, stop building explanations (they're the costly part).
+      if (check && ctx.tracer?.isFull(check)) {
+        check.truncated = true;
+        ctx.check = null;
+      }
+      const r = test(i);
+      const ok = (Array.isArray(r) ? r[0] : r) !== negated;
+      if (ok) list.push(i);
+      if (ctx.check && ctx.tracer) ctx.tracer.addInstance(ctx.check, { id: i.id, pass: ok, detail: Array.isArray(r) ? r[1] : undefined });
+    }
+  } finally {
+    ctx.check = check;
+  }
   ctx.pick(objectId, list);
   return list.length > 0;
+}
+
+/** Attach a plain-language explanation to the condition being traced. */
+function explain(ctx: EventContext, detail: () => string) {
+  if (ctx.check) ctx.check.detail = detail();
+}
+
+/** Distance between the centres of two instances. */
+function gap(a: Instance, b: Instance): number {
+  const dx = Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right));
+  const dy = Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom));
+  return Math.hypot(dx, dy);
+}
+
+function nearest(a: Instance, others: Instance[]): { inst: Instance; d: number } | null {
+  let best: { inst: Instance; d: number } | null = null;
+  for (const b of others) {
+    if (b === a || b.destroyed) continue;
+    const d = gap(a, b);
+    if (!best || d < best.d) best = { inst: b, d };
+  }
+  return best;
 }
 
 function withSelf<T>(ctx: EventContext, inst: Instance, f: () => T): T {
@@ -168,7 +215,10 @@ export const CONDITIONS: ConditionDef[] = [
     display: 'On start of scene',
     params: [],
     trigger: true,
-    compile: () => (ctx) => ctx.world.tick === 0,
+    compile: () => (ctx) => {
+      explain(ctx, () => (ctx.world.tick === 0 ? 'This is the first frame' : `Only on the first frame (this is frame ${ctx.world.tick})`));
+      return ctx.world.tick === 0;
+    },
   },
   {
     type: 'system.everyTick',
@@ -195,8 +245,10 @@ export const CONDITIONS: ConditionDef[] = [
         if (m.next < 0 || ctx.world.tick === 0) m.next = now;
         if (now + 1e-9 >= m.next) {
           m.next = now + Math.max(1 / 60, toNumber(ex(p, 'seconds')(ctx)));
+          explain(ctx, () => `Fired at ${fmt(now)} s; next at ${fmt(m.next)} s`);
           return true;
         }
+        explain(ctx, () => `Next at ${fmt(m.next)} s (now ${fmt(now)} s)`);
         return false;
       };
     },
@@ -215,9 +267,15 @@ export const CONDITIONS: ConditionDef[] = [
     invertible: true,
     compile: (p) => {
       const name = str(p, 'variable');
-      const cmp = compare(str(p, 'comparison'));
+      const op = str(p, 'comparison');
+      const cmp = compare(op);
       const value = ex(p, 'value');
-      return (ctx, neg) => cmp(toValueOf(ctx.globals.get(name)), value(ctx)) !== neg;
+      return (ctx, neg) => {
+        const a = toValueOf(ctx.globals.get(name));
+        const b = value(ctx);
+        explain(ctx, () => `${name} = ${fmt(a)}, ${neg ? 'inverted: ' : ''}${needs(op, b)}`);
+        return cmp(a, b) !== neg;
+      };
     },
   },
   {
@@ -235,8 +293,14 @@ export const CONDITIONS: ConditionDef[] = [
     compile: (p) => {
       const a = ex(p, 'first');
       const b = ex(p, 'second');
-      const cmp = compare(str(p, 'comparison'));
-      return (ctx, neg) => cmp(a(ctx), b(ctx)) !== neg;
+      const op = str(p, 'comparison');
+      const cmp = compare(op);
+      return (ctx, neg) => {
+        const x = a(ctx);
+        const y = b(ctx);
+        explain(ctx, () => `First value = ${fmt(x)}, ${neg ? 'inverted: ' : ''}${needs(op, y)}`);
+        return cmp(x, y) !== neg;
+      };
     },
   },
   {
@@ -249,7 +313,11 @@ export const CONDITIONS: ConditionDef[] = [
     trigger: true,
     compile: (p) => {
       const a = str(p, 'action');
-      return (ctx) => ctx.world.input.pressed(a);
+      return (ctx) => {
+        const r = ctx.world.input.pressed(a);
+        explain(ctx, () => (r ? `${a} was pressed this frame` : ctx.world.input.isDown(a) ? `${a} is held, but was pressed earlier` : `${a} is not pressed`));
+        return r;
+      };
     },
   },
   {
@@ -262,7 +330,11 @@ export const CONDITIONS: ConditionDef[] = [
     invertible: true,
     compile: (p) => {
       const a = str(p, 'action');
-      return (ctx, neg) => ctx.world.input.isDown(a) !== neg;
+      return (ctx, neg) => {
+        const down = ctx.world.input.isDown(a);
+        explain(ctx, () => `${a} is ${down ? 'held' : 'not held'}${neg ? ' (inverted)' : ''}`);
+        return down !== neg;
+      };
     },
   },
   {
@@ -275,7 +347,11 @@ export const CONDITIONS: ConditionDef[] = [
     trigger: true,
     compile: (p) => {
       const a = str(p, 'action');
-      return (ctx) => ctx.world.input.released(a);
+      return (ctx) => {
+        const r = ctx.world.input.released(a);
+        explain(ctx, () => (r ? `${a} was let go this frame` : `${a} wasn't let go this frame`));
+        return r;
+      };
     },
   },
   {
@@ -289,6 +365,7 @@ export const CONDITIONS: ConditionDef[] = [
     compile: (p, info) => {
       const self = info.object!.id;
       const other = str(p, 'other');
+      const otherName = info.world.bundle.objects[other]?.name ?? other;
       // Pairs touching last tick, so only new contacts fire.
       const mem = info.state(() => ({ before: new Set<string>(), lastTick: -1 }));
       return (ctx) => {
@@ -299,9 +376,12 @@ export const CONDITIONS: ConditionDef[] = [
         const hitsB = new Set<Instance>();
         const all = ctx.world.instancesOf(other);
         const fresh = ctx.world.tick !== m.lastTick;
+        const tracing = !!(ctx.check && ctx.tracer);
         for (const a of ctx.picked(self)) {
+          let touchingAny = false;
           for (const b of all) {
             if (!touching(a, b)) continue;
+            touchingAny = true;
             const key = `${a.id}|${b.id}`;
             now.add(key);
             if (!before.has(key)) {
@@ -309,11 +389,35 @@ export const CONDITIONS: ConditionDef[] = [
               hitsB.add(b);
             }
           }
+          if (tracing && !ctx.tracer!.isFull(ctx.check!)) {
+            let detail: string;
+            if (hitsA.has(a)) detail = `Started touching ${otherName}`;
+            else if (touchingAny) detail = `Already touching ${otherName} since an earlier frame (this fires only when contact starts)`;
+            else {
+              const n = nearest(a, all);
+              detail = n ? `Not touching any ${otherName}; nearest (${n.inst.id}) is ${fmt(n.d)} px away` : `There are no ${otherName} objects`;
+            }
+            ctx.tracer!.addInstance(ctx.check!, { id: a.id, pass: hitsA.has(a), detail });
+          }
         }
         // Remember contacts once per tick (the same event can be re-evaluated in sub-events).
         if (fresh) {
           m.before = now;
           m.lastTick = ctx.world.tick;
+        }
+        if (tracing) {
+          const selfName = info.object!.name;
+          const selves = ctx.picked(self);
+          for (const b of all) {
+            if (ctx.tracer!.isFull(ctx.check!)) break;
+            const hit = hitsB.has(b);
+            const n = hit ? null : nearest(b, selves);
+            ctx.tracer!.addInstance(ctx.check!, {
+              id: b.id,
+              pass: hit,
+              detail: hit ? `${selfName} started touching it` : n ? `${selfName} is ${fmt(n.d)} px away` : `No ${selfName} to touch it`,
+            });
+          }
         }
         ctx.pick(self, [...hitsA]);
         ctx.pick(other, ctx.picked(other).filter((b) => hitsB.has(b)));
@@ -332,6 +436,7 @@ export const CONDITIONS: ConditionDef[] = [
     compile: (p, info) => {
       const self = info.object!.id;
       const other = str(p, 'other');
+      const otherName = info.world.bundle.objects[other]?.name ?? other;
       return (ctx, neg) => {
         const others = ctx.picked(other);
         const touched = new Set<Instance>();
@@ -341,7 +446,9 @@ export const CONDITIONS: ConditionDef[] = [
             hit = true;
             touched.add(b);
           }
-          return hit;
+          if (!ctx.check) return hit;
+          const n = hit ? null : nearest(a, others);
+          return [hit, hit ? `Touching ${otherName}` : n ? `Not touching; nearest ${otherName} is ${fmt(n.d)} px away` : `There are no ${otherName} objects`];
         });
         if (!neg) ctx.pick(other, others.filter((b) => touched.has(b)));
         return ok;
@@ -362,9 +469,18 @@ export const CONDITIONS: ConditionDef[] = [
     invertible: true,
     compile: (p, info) => {
       const prop = str(p, 'property');
-      const cmp = compare(str(p, 'comparison'));
+      const op = str(p, 'comparison');
+      const cmp = compare(op);
       const value = ex(p, 'value');
-      return (ctx, neg) => filterPicked(ctx, info.object!.id, neg, (i) => withSelf(ctx, i, () => cmp(propOf(i, prop), value(ctx))));
+      return (ctx, neg) =>
+        filterPicked(ctx, info.object!.id, neg, (i) =>
+          withSelf(ctx, i, () => {
+            const a = propOf(i, prop);
+            const b = value(ctx);
+            const r = cmp(a, b);
+            return ctx.check ? [r, `${prop} = ${fmt(a)}, ${neg ? 'inverted: ' : ''}${needs(op, b)}`] : r;
+          }),
+        );
     },
   },
   {
@@ -377,10 +493,18 @@ export const CONDITIONS: ConditionDef[] = [
     invertible: true,
     compile: (p, info) => {
       const name = str(p, 'variable');
-      const cmp = compare(str(p, 'comparison'));
+      const op = str(p, 'comparison');
+      const cmp = compare(op);
       const value = ex(p, 'value');
       return (ctx, neg) =>
-        filterPicked(ctx, info.object!.id, neg, (i) => withSelf(ctx, i, () => cmp(toValueOf(i.variables.get(name)), value(ctx))));
+        filterPicked(ctx, info.object!.id, neg, (i) =>
+          withSelf(ctx, i, () => {
+            const a = toValueOf(i.variables.get(name));
+            const b = value(ctx);
+            const r = cmp(a, b);
+            return ctx.check ? [r, `${name} = ${fmt(a)}, ${neg ? 'inverted: ' : ''}${needs(op, b)}`] : r;
+          }),
+        );
     },
   },
   {
@@ -392,7 +516,12 @@ export const CONDITIONS: ConditionDef[] = [
     params: [],
     invertible: true,
     compile: (_p, info) => (ctx, neg) =>
-      filterPicked(ctx, info.object!.id, neg, (i) => i.right < 0 || i.left > ctx.world.width || i.bottom < 0 || i.top > ctx.world.height),
+      filterPicked(ctx, info.object!.id, neg, (i) => {
+        const w = ctx.world;
+        const out = i.right < 0 || i.left > w.width || i.bottom < 0 || i.top > w.height;
+        if (!ctx.check) return out;
+        return [out, out ? `Outside (top ${fmt(i.top)}, scene height ${fmt(w.height)})` : `Inside the scene (top ${fmt(i.top)} of ${fmt(w.height)})`];
+      }),
   },
   {
     type: 'object.isVisible',
@@ -402,7 +531,7 @@ export const CONDITIONS: ConditionDef[] = [
     display: 'Is visible',
     params: [],
     invertible: true,
-    compile: (_p, info) => (ctx, neg) => filterPicked(ctx, info.object!.id, neg, (i) => i.visible),
+    compile: (_p, info) => (ctx, neg) => filterPicked(ctx, info.object!.id, neg, (i) => (ctx.check ? [i.visible, i.visible ? 'Visible' : 'Hidden'] : i.visible)),
   },
   {
     type: 'platformer.isOnGround',
@@ -413,7 +542,13 @@ export const CONDITIONS: ConditionDef[] = [
     params: [],
     behavior: 'platformer',
     invertible: true,
-    compile: (_p, info) => (ctx, neg) => filterPicked(ctx, info.object!.id, neg, (i) => platformerOf(i)?.onGround ?? false),
+    compile: (_p, info) => (ctx, neg) =>
+      filterPicked(ctx, info.object!.id, neg, (i) => {
+        const b = platformerOf(i);
+        const on = b?.onGround ?? false;
+        if (!ctx.check) return on;
+        return [on, on ? 'On the ground' : `In the air (${b && b.vy < 0 ? 'rising' : 'falling'} at ${fmt(Math.abs(b?.vy ?? 0))} px/s)`];
+      }),
   },
   {
     type: 'platformer.isFalling',
@@ -427,7 +562,9 @@ export const CONDITIONS: ConditionDef[] = [
     compile: (_p, info) => (ctx, neg) =>
       filterPicked(ctx, info.object!.id, neg, (i) => {
         const b = platformerOf(i);
-        return !!b && !b.onGround && b.vy > 0;
+        const falling = !!b && !b.onGround && b.vy > 0;
+        if (!ctx.check) return falling;
+        return [falling, b?.onGround ? 'On the ground' : `Moving ${b && b.vy > 0 ? 'down' : 'up'} at ${fmt(Math.abs(b?.vy ?? 0))} px/s`];
       }),
   },
 ];

@@ -1,5 +1,5 @@
 import { newId, VAR_NAME, type ActionData, type ConditionData, type EventBlock, type EventItem, type EventSheetFile } from '@pocket-studio/format';
-import { checkEventSheet, type ConditionDef, type EventProblem } from '@pocket-studio/runtime';
+import { checkEventSheet, type ConditionDef, type EventProblem, type TickTrace } from '@pocket-studio/runtime';
 import { openAceDialog } from './ace-dialog.js';
 import type { ProjectDoc } from './document.js';
 import {
@@ -43,6 +43,8 @@ export class EventsView {
   constructor(
     private doc: ProjectDoc,
     private assetUrl: (p: string) => string,
+    /** Breakpoints live in the editor session (not saved in the project). */
+    private breakpoints: { has(id: string): boolean; toggle(id: string): void } = { has: () => false, toggle: () => {} },
   ) {
     this.el.append(this.head, this.list);
     this.el.addEventListener('keydown', (e) => this.onKey(e));
@@ -152,7 +154,15 @@ export class EventsView {
     for (const a of ev.actions) acts.append(this.renderAce(ev, 'action', a));
     acts.append(button('+ Add action', () => this.addAce(ev.id, 'action'), 'add-ace'));
 
-    const gutter = h('div', { className: 'ev-gutter' }, h('span', { className: 'ev-num' }, String(numbers.get(ev.id) ?? '')), this.itemTools(ev.id, true));
+    const bp = this.breakpoints.has(ev.id);
+    const gutter = h(
+      'div',
+      { className: `ev-gutter${bp ? ' bp' : ''}` },
+      h('span', { className: 'ev-num' }, String(numbers.get(ev.id) ?? '')),
+      h('span', { className: 'ev-bp', title: 'Breakpoint: the game pauses when this event runs' }),
+      h('span', { className: 'ev-runs', title: 'Times this event has run since Play' }),
+      this.itemTools(ev.id, true),
+    );
     const row = h('div', { className: 'ev-row' }, gutter, conds, acts);
     const children = ev.children.length ? h('div', { className: 'ev-children' }, ...ev.children.map((c) => this.renderItem(c, numbers))) : '';
     const el = h('div', { className: `ev-item ev-event${ev.disabled ? ' disabled' : ''}` }, row, children);
@@ -200,6 +210,13 @@ export class EventsView {
       button('↓', () => this.move(id, 1), 'tool', 'Move down (Alt+↓)'),
     );
     if (isEvent) tools.append(button('⊘', () => this.toggleDisabled(id), 'tool', 'Switch this event off / on'));
+    if (isEvent)
+      tools.append(
+        button('●', () => {
+          this.breakpoints.toggle(id);
+          this.render();
+        }, 'tool bp-tool', 'Breakpoint: pause the game when this event runs'),
+      );
     tools.append(button('✕', () => this.remove(id), 'tool danger', 'Delete (Del)'));
     return tools;
   }
@@ -212,6 +229,59 @@ export class EventsView {
       e.stopPropagation();
       this.select(id);
     });
+  }
+
+  // ------------------------------------------------------------------ live activity (while playing)
+
+  /**
+   * Show what happened on the latest frame: events that ran glow, each shows
+   * how many times it has run, and each condition is marked ✓ / ✗ / – with
+   * the explanation as a tooltip.
+   */
+  showActivity(trace: TickTrace | undefined, runs: ReadonlyMap<string, number>) {
+    this.el.classList.add('live');
+    const ran = new Set(trace?.ran ?? []);
+    const checks = new Map((trace?.conditions ?? []).map((c) => [c.conditionId, c]));
+    for (const el of this.el.querySelectorAll<HTMLElement>('.ev-event[data-id]')) {
+      const id = el.dataset.id!;
+      el.classList.toggle('ran-now', ran.has(id));
+      const n = runs.get(id) ?? 0;
+      const badge = el.querySelector(':scope > .ev-row .ev-runs') as HTMLElement | null;
+      if (badge) badge.textContent = n ? `×${n > 999 ? `${Math.floor(n / 1000)}k` : n}` : '';
+    }
+    for (const el of this.el.querySelectorAll<HTMLElement>('.ace.condition[data-ace]')) {
+      const c = checks.get(el.dataset.ace!);
+      el.classList.remove('cond-true', 'cond-false', 'cond-skipped');
+      if (!c) {
+        el.removeAttribute('data-why');
+        continue;
+      }
+      el.classList.add(`cond-${c.result}`);
+      const why =
+        c.result === 'skipped'
+          ? 'Not checked: an earlier condition was false'
+          : (c.detail ?? c.instances.slice(0, 4).map((i) => `${i.pass ? '✓' : '✗'} ${i.id}: ${i.detail ?? ''}`).join('\n'));
+      el.dataset.why = why;
+      el.title = `This frame: ${c.result === 'true' ? 'true' : c.result === 'false' ? 'false' : 'not checked'}\n${why}`;
+    }
+  }
+
+  clearActivity() {
+    this.el.classList.remove('live');
+    for (const el of this.el.querySelectorAll('.ran-now')) el.classList.remove('ran-now');
+    for (const el of this.el.querySelectorAll<HTMLElement>('.ev-runs')) el.textContent = '';
+    for (const el of this.el.querySelectorAll('.cond-true, .cond-false, .cond-skipped')) el.classList.remove('cond-true', 'cond-false', 'cond-skipped');
+  }
+
+  /** The number shown for an event (0 if not found). */
+  numberOf(eventId: string): number {
+    return eventNumbers(this.sheet).get(eventId) ?? 0;
+  }
+
+  /** Select something and scroll it into view. */
+  reveal(id: string) {
+    this.select(id);
+    this.el.querySelector(`[data-sel="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   select(id: string | null) {
