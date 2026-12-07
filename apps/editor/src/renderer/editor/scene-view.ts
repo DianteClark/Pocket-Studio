@@ -1,5 +1,5 @@
 import type { InstanceData, ObjectFile } from '@pocket-studio/format';
-import { drawObject, hexToPacked, loadProjectTextures, Renderer, restingFrame, type Texture } from '@pocket-studio/runtime';
+import { drawObject, hexToPacked, loadProjectTextures, Renderer, restingFrame, TextRenderer, type DrawAssets, type Texture } from '@pocket-studio/runtime';
 import type { ProjectDoc } from './document.js';
 import {
   cellPlacement,
@@ -53,6 +53,7 @@ export class SceneView {
   private ctx: CanvasRenderingContext2D;
   private renderer: Renderer;
   private textures = new Map<string, Texture>();
+  private assets: DrawAssets;
   private drag: Drag | null = null;
   private raf = 0;
   private spaceDown = false;
@@ -85,6 +86,7 @@ export class SceneView {
     this.el.append(this.canvas, this.overlay);
     this.ctx = this.overlay.getContext('2d')!;
     this.renderer = new Renderer(this.canvas, { width: 1, height: 1 }, { pixelArt: doc.bundle.project.pixelArt, offscreen: false });
+    this.assets = { textures: this.textures, text: new TextRenderer(this.renderer, doc.bundle.project.pixelArt) };
     this.activeLayer = doc.scene.layers.at(-1)?.id ?? '';
     this.grid = guessGrid(doc);
 
@@ -128,6 +130,7 @@ export class SceneView {
     this.resizeObserver.disconnect();
     this.unsubscribe();
     for (const t of this.textures.values()) t.dispose();
+    this.assets.text?.dispose();
     this.renderer.dispose();
     this.el.remove();
   }
@@ -447,11 +450,11 @@ export class SceneView {
       for (const inst of layer.instances) {
         const type = bundle.objects[inst.object];
         if (!type) continue;
-        drawObject(r, this.textures, type, inst.x, inst.y, (inst.angle ?? 0) * DEG, inst.scaleX ?? 1, inst.scaleY ?? 1, false, restingFrame(type));
+        drawObject(r, this.assets, type, inst.x, inst.y, (inst.angle ?? 0) * DEG, inst.scaleX ?? 1, inst.scaleY ?? 1, false, restingFrame(type));
       }
     }
     const ghost = this.ghost();
-    if (ghost) drawObject(r, this.textures, ghost.type, ghost.x, ghost.y, 0, 1, 1, false, restingFrame(ghost.type), 0.55);
+    if (ghost) drawObject(r, this.assets, ghost.type, ghost.x, ghost.y, 0, 1, 1, false, restingFrame(ghost.type), 0.55);
     r.end();
 
     // Overlay pass: grid, outlines, marquee.

@@ -125,17 +125,19 @@ registerBehavior('eightDirection', {
   },
 });
 
-/** Keeps the object's bounds inside the scene. */
+/** Keeps the object's bounds inside the scene. Each side can be switched off (e.g. bottom, so you can fall into pits). */
 registerBehavior('stayInScene', {
-  defaults: {},
-  create(_props, inst) {
+  defaults: { left: true, right: true, top: true, bottom: true },
+  create(props, inst) {
+    const on = (k: string) => props[k] !== false;
+    const [l, r, t, b] = [on('left'), on('right'), on('top'), on('bottom')];
     return {
       type: 'stayInScene',
       tick({ world }) {
-        if (inst.left < 0) inst.x -= inst.left;
-        if (inst.right > world.width) inst.x -= inst.right - world.width;
-        if (inst.top < 0) inst.y -= inst.top;
-        if (inst.bottom > world.height) inst.y -= inst.bottom - world.height;
+        if (l && inst.left < 0) inst.x -= inst.left;
+        if (r && inst.right > world.width) inst.x -= inst.right - world.width;
+        if (t && inst.top < 0) inst.y -= inst.top;
+        if (b && inst.bottom > world.height) inst.y -= inst.bottom - world.height;
       },
     };
   },

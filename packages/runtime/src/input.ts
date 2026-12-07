@@ -17,6 +17,8 @@ export const DEFAULT_ACTIONS: ActionMap = {
 
 export class Input {
   private live = new Set<string>();
+  /** Actions pressed since the last tick, even if already released: a quick tap still counts. */
+  private tapped = new Set<string>();
   private now = new Set<string>();
   private prev = new Set<string>();
   private keyToActions = new Map<string, string[]>();
@@ -42,8 +44,10 @@ export class Input {
     for (const action of this.keyToActions.get(code) ?? []) {
       // Track per key so releasing one of two bound keys doesn't release the action.
       const token = `${action}\u0000${code}`;
-      if (down) this.live.add(token);
-      else this.live.delete(token);
+      if (down) {
+        this.live.add(token);
+        this.tapped.add(action);
+      } else this.live.delete(token);
     }
   }
 
@@ -52,6 +56,8 @@ export class Input {
     [this.prev, this.now] = [this.now, this.prev];
     this.now.clear();
     for (const token of this.live) this.now.add(token.slice(0, token.indexOf('\u0000')));
+    for (const action of this.tapped) this.now.add(action);
+    this.tapped.clear();
   }
 
   isDown(action: string): boolean {
@@ -76,7 +82,10 @@ export class Input {
       this.setKey(k.code, true);
     };
     const up = (e: Event) => this.setKey((e as KeyboardEvent).code, false);
-    const blur = () => this.live.clear();
+    const blur = () => {
+      this.live.clear();
+      this.tapped.clear();
+    };
     target.addEventListener('keydown', down);
     target.addEventListener('keyup', up);
     target.addEventListener('blur', blur);
@@ -91,5 +100,6 @@ export class Input {
     for (const f of this.detachFns) f();
     this.detachFns = [];
     this.live.clear();
+    this.tapped.clear();
   }
 }

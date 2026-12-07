@@ -80,7 +80,10 @@ class Checker {
  */
 export function validateBundle(
   bundle: ProjectBundle,
-  files: { scenes: Record<string, string>; objects: Record<string, string> } = { scenes: {}, objects: {} },
+  files: { scenes: Record<string, string>; objects: Record<string, string>; events?: Record<string, string> } = {
+    scenes: {},
+    objects: {},
+  },
 ): Issue[] {
   const issues: Issue[] = [];
 
@@ -101,6 +104,12 @@ export function validateBundle(
       }
       c.bool(p.pixelArt, 'pixelArt');
       c.color(p.backgroundColor, 'backgroundColor');
+      if (c.obj(p.globals, 'globals')) {
+        c.vars(p.globals, 'globals');
+        for (const name of Object.keys(p.globals)) {
+          if (!VAR_NAME.test(name)) c.fail(`globals.${name}`, 'variable names use letters, digits and _ and start with a letter');
+        }
+      }
     }
     issues.push(...c.issues);
   }
@@ -149,8 +158,16 @@ export function validateBundle(
           c.fail('defaultAnimation', 'should name one of the animations');
         }
       }
+    } else if (obj.kind === 'text') {
+      if (typeof obj.text !== 'string') c.fail('text', 'should be text');
+      c.num(obj.width, 'width', { min: 1 });
+      c.num(obj.height, 'height', { min: 1 });
+      c.num(obj.fontSize, 'fontSize', { min: 1 });
+      c.color(obj.color, 'color');
+      if (obj.align !== 'left' && obj.align !== 'center' && obj.align !== 'right') c.fail('align', 'should be left, center or right');
+      if (obj.shadow !== undefined) c.color(obj.shadow, 'shadow');
     } else {
-      c.fail('kind', 'should be "sprite" or "box"');
+      c.fail('kind', 'should be "sprite", "box" or "text"');
     }
     issues.push(...c.issues);
   }
@@ -170,6 +187,9 @@ export function validateBundle(
     c.num(scene.width, 'width', { min: 1 });
     c.num(scene.height, 'height', { min: 1 });
     c.color(scene.backgroundColor, 'backgroundColor');
+    if (scene.eventSheet !== undefined && (typeof scene.eventSheet !== 'string' || !bundle.events[scene.eventSheet])) {
+      c.fail('eventSheet', `no event sheet has id "${String(scene.eventSheet)}"`);
+    }
     if (c.arr(scene.layers, 'layers')) {
       scene.layers.forEach((l, li) => {
         const lp = `layers[${li}]`;
@@ -205,8 +225,72 @@ export function validateBundle(
     issues.push(...c.issues);
   }
 
+  // events/*.json: structure and object references. Whether each condition or
+  // action type exists is checked by the runtime, which owns the catalog.
+  for (const [key, sh] of Object.entries(bundle.events ?? {})) {
+    const c = new Checker(files.events?.[key] ?? `events/${key}.json`);
+    const sheet = sh as unknown;
+    if (!c.obj(sheet, '')) {
+      issues.push(...c.issues);
+      continue;
+    }
+    c.id(sheet.id, 'id');
+    c.str(sheet.name, 'name');
+    const seen = new Set<string>();
+    const walk = (items: unknown, path: string) => {
+      if (!c.arr(items, path)) return;
+      items.forEach((item, i) => {
+        const p = `${path}[${i}]`;
+        if (!c.obj(item, p)) return;
+        c.id(item.id, `${p}.id`);
+        if (typeof item.id === 'string') {
+          if (seen.has(item.id)) c.fail(`${p}.id`, `duplicate id "${item.id}"`);
+          seen.add(item.id);
+        }
+        if (item.kind === 'comment') {
+          if (typeof item.text !== 'string') c.fail(`${p}.text`, 'should be text');
+        } else if (item.kind === 'group') {
+          c.str(item.name, `${p}.name`);
+          walk(item.children, `${p}.children`);
+        } else if (item.kind === 'event') {
+          for (const listName of ['conditions', 'actions'] as const) {
+            const list = item[listName];
+            if (!c.arr(list, `${p}.${listName}`)) continue;
+            list.forEach((ace, j) => {
+              const ap = `${p}.${listName}[${j}]`;
+              if (!c.obj(ace, ap)) return;
+              c.id(ace.id, `${ap}.id`);
+              if (typeof ace.id === 'string') {
+                if (seen.has(ace.id)) c.fail(`${ap}.id`, `duplicate id "${ace.id}"`);
+                seen.add(ace.id);
+              }
+              c.str(ace.type, `${ap}.type`);
+              if (ace.object !== undefined && (typeof ace.object !== 'string' || !bundle.objects[ace.object])) {
+                c.fail(`${ap}.object`, `no object has id "${String(ace.object)}"`);
+              }
+              if (c.obj(ace.params, `${ap}.params`)) {
+                for (const [k, v] of Object.entries(ace.params)) {
+                  const t = typeof v;
+                  if (t !== 'string' && t !== 'number' && t !== 'boolean') c.fail(`${ap}.params.${k}`, 'should be a number, text or true/false');
+                }
+              }
+            });
+          }
+          walk(item.children, `${p}.children`);
+        } else {
+          c.fail(`${p}.kind`, 'should be "event", "group" or "comment"');
+        }
+      });
+    };
+    walk(sheet.events, 'events');
+    issues.push(...c.issues);
+  }
+
   return issues;
 }
+
+/** Allowed variable names (global and instance): usable in expressions. */
+export const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export function formatIssues(issues: Issue[]): string {
   return issues.map((i) => `${i.file}${i.path ? ` → ${i.path}` : ''}: ${i.message}`).join('\n');

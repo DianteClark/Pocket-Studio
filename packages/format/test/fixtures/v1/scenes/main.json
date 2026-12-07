@@ -1,0 +1,91 @@
+{
+  "backgroundColor": "#1b1b2e",
+  "height": 180,
+  "id": "main",
+  "layers": [
+    {
+      "id": "background",
+      "instances": [
+        {
+          "id": "ground1",
+          "object": "ground",
+          "x": 0,
+          "y": 160
+        },
+        {
+          "angle": 0,
+          "id": "spin1",
+          "object": "spinner",
+          "x": 30,
+          "y": 30
+        },
+        {
+          "angle": 45,
+          "id": "spin2",
+          "object": "spinner",
+          "scaleX": 1.5,
+          "scaleY": 1.5,
+          "x": 290,
+          "y": 30
+        }
+      ],
+      "name": "Background",
+      "parallaxX": 1,
+      "parallaxY": 1,
+      "visible": true
+    },
+    {
+      "id": "main",
+      "instances": [
+        {
+          "id": "blob1",
+          "object": "blob",
+          "x": 60,
+          "y": 50
+        },
+        {
+          "id": "blob2",
+          "object": "blob",
+          "x": 250,
+          "y": 40
+        },
+        {
+          "id": "blob3",
+          "object": "blob",
+          "x": 150,
+          "y": 110
+        },
+        {
+          "id": "blob4",
+          "object": "blob",
+          "x": 90,
+          "y": 130
+        },
+        {
+          "id": "blob5",
+          "object": "blob",
+          "x": 220,
+          "y": 120
+        },
+        {
+          "id": "blob6",
+          "object": "blob",
+          "x": 280,
+          "y": 90
+        },
+        {
+          "id": "hero1",
+          "object": "hero",
+          "x": 160,
+          "y": 100
+        }
+      ],
+      "name": "Main",
+      "parallaxX": 1,
+      "parallaxY": 1,
+      "visible": true
+    }
+  ],
+  "name": "Main",
+  "width": 320
+}

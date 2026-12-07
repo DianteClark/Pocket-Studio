@@ -29,7 +29,9 @@ function level(blocks: InstanceData[], opts: { player?: { x: number; y: number }
       startScene: 's',
       pixelArt: true,
       backgroundColor: '#000',
+      globals: {},
     },
+    events: {},
     objects: {
       player: box(
         'player',
@@ -242,5 +244,40 @@ describe('platformer starter project', () => {
     }
     expect(hero.x).toBeGreaterThan(world.width - 64);
     expect(hero.animation).toMatch(/run|jump|fall/);
+  });
+});
+
+describe('platformer starter events', () => {
+  it('collecting coins updates the score, and falling into a pit restarts the level', async () => {
+    const dir = fileURLToPath(new URL('../../../examples/platformer', import.meta.url));
+    const { bundle } = await loadProject(new NodeFileSource(dir));
+    const input = new Input();
+    let world = new World(bundle, bundle.scenes.level1!, input);
+    expect(world.eventProblems).toEqual([]);
+    const step = () => {
+      input.update();
+      world.step(STEP);
+      if (world.pendingScene) world = new World(bundle, bundle.scenes[world.pendingScene.scene ?? 'level1']!, input, undefined, world.globals);
+    };
+    step();
+    const label = () => world.instancesOf('scoreText')[0]!.text;
+    expect(label()).toBe('Coins: 0 / 9');
+    // Teleport the hero onto a coin.
+    const coin = world.instancesOf('coin')[0]!;
+    const hero = world.getInstance('hero1')!;
+    hero.x = coin.x;
+    hero.y = coin.y + 8;
+    step();
+    expect(world.globals.get('Coins')).toBe(1);
+    expect(label()).toBe('Coins: 1 / 9');
+    expect(world.instancesOf('coin')).toHaveLength(8);
+    // Walk into the first pit: should restart with coins back and score reset.
+    const h = world.getInstance('hero1')!;
+    h.x = 22 * 16 + 8;
+    h.y = 200;
+    for (let i = 0; i < 120; i++) step();
+    expect(world.tick).toBeLessThan(100); // a fresh world
+    expect(world.instancesOf('coin')).toHaveLength(9);
+    expect(world.globals.get('Coins')).toBe(0);
   });
 });

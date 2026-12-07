@@ -13,6 +13,12 @@ export interface FileSource {
   list(dir: string): Promise<string[]>;
 }
 
+export interface ProjectFiles {
+  scenes: Record<string, string>;
+  objects: Record<string, string>;
+  events: Record<string, string>;
+}
+
 export class ProjectLoadError extends Error {
   constructor(readonly issues: Issue[]) {
     super(`Project has ${issues.length} problem${issues.length === 1 ? '' : 's'}:\n${formatIssues(issues)}`);
@@ -25,8 +31,8 @@ export interface LoadResult {
   /** True if the files were in an older format and were upgraded in memory. */
   migrated: boolean;
   fromVersion: number;
-  /** Which file each scene/object id was loaded from. */
-  files: { scenes: Record<string, string>; objects: Record<string, string> };
+  /** Which file each scene/object/event sheet id was loaded from. */
+  files: ProjectFiles;
 }
 
 async function readJson(source: FileSource, path: string, issues: Issue[]): Promise<unknown> {
@@ -82,16 +88,18 @@ export async function loadProject(source: FileSource): Promise<LoadResult> {
   }
   const scenes = await readFolder(source, 'scenes', issues);
   const objects = await readFolder(source, 'objects', issues);
+  const events = await readFolder(source, 'events', issues);
   if (issues.length) throw new ProjectLoadError(issues);
 
   const raw: RawProject = {
     project: project as Record<string, unknown>,
     scenes: scenes.items,
     objects: objects.items,
+    events: events.items,
   };
   const m = migrate(raw);
   const bundle = m.raw as unknown as ProjectBundle;
-  const files = { scenes: scenes.files, objects: objects.files };
+  const files = { scenes: scenes.files, objects: objects.files, events: events.files };
 
   const problems = validateBundle(bundle, files);
   if (problems.length) throw new ProjectLoadError(problems);

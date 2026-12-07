@@ -1,5 +1,6 @@
 import type { InstanceData, LayerData, ObjectFile, ProjectBundle, SceneFile, VarValue } from '@pocket-studio/format';
 import { createBehavior, type BehaviorInstance } from './behaviors.js';
+import { EventRunner, type EventProblem } from './events/runner.js';
 import type { Input } from './input.js';
 import { hashString, Rng } from './math.js';
 
@@ -26,6 +27,8 @@ export class Instance {
   readonly behaviors: BehaviorInstance[] = [];
 
   animation = '';
+  /** Current text, for text objects. */
+  text = '';
   /** Index into the current animation's frame list. */
   animFrame = 0;
   animTime = 0;
@@ -43,6 +46,7 @@ export class Instance {
     this.scaleY = data.scaleY ?? 1;
     this.variables = new Map(Object.entries({ ...type.variables, ...data.variables }));
     if (type.kind === 'sprite') this.animation = type.defaultAnimation;
+    if (type.kind === 'text') this.text = type.text;
   }
 
   /** Unscaled size of one frame (sprite) or the box. */
@@ -125,6 +129,10 @@ export class World {
   readonly camera = { x: 0, y: 0 };
   /** Camera position at the previous tick, for interpolated rendering. */
   readonly prevCamera = { x: 0, y: 0 };
+  /** Set by events asking to restart (scene: null) or change scene. The Game acts on it after the tick. */
+  pendingScene: { scene: string | null } | null = null;
+  /** The scene's compiled event sheet, if it has one. */
+  readonly events: EventRunner | null = null;
   private byId = new Map<string, Instance>();
   private spawnCount = 0;
 
@@ -133,6 +141,8 @@ export class World {
     readonly scene: SceneFile,
     readonly input: Input,
     seed = hashString(scene.id),
+    /** Global variables. Pass the same map across scenes so they carry over. */
+    readonly globals: Map<string, VarValue> = initialGlobals(bundle),
   ) {
     this.rng = new Rng(seed);
     this.width = scene.width;
@@ -144,6 +154,17 @@ export class World {
       this.layers.push(layer);
       for (const inst of ld.instances) this.add(layer, inst.id, inst.object, inst);
     }
+    const sheet = scene.eventSheet ? bundle.events?.[scene.eventSheet] : undefined;
+    if (sheet) {
+      this.events = new EventRunner(sheet, this, this.globals, (target) => {
+        this.pendingScene ??= { scene: target };
+      });
+    }
+  }
+
+  /** Problems found compiling this scene's events (empty if none). */
+  get eventProblems(): EventProblem[] {
+    return this.events?.problems ?? [];
   }
 
   get instanceCount(): number {
@@ -216,6 +237,7 @@ export class World {
         animate(inst, dt);
       }
     }
+    this.events?.tick(dt);
     this.removeDestroyed();
     this.tick++;
   }
@@ -234,12 +256,18 @@ export class World {
 
   /** Compact snapshot of every instance's state, for determinism tests and (later) rewind. */
   snapshot(): string {
-    const parts: string[] = [`t${this.tick}|r${this.rng.state}|c${this.camera.x.toFixed(4)},${this.camera.y.toFixed(4)}`];
+    const globals = [...this.globals].map(([k, v]) => `${k}=${String(v)}`).join(',');
+    const parts: string[] = [`t${this.tick}|r${this.rng.state}|c${this.camera.x.toFixed(4)},${this.camera.y.toFixed(4)}|g${globals}`];
     for (const i of this.instances()) {
-      parts.push(`${i.id}:${i.x.toFixed(4)},${i.y.toFixed(4)},${i.angle.toFixed(4)},${i.animation}#${i.animFrame}`);
+      parts.push(`${i.id}:${i.x.toFixed(4)},${i.y.toFixed(4)},${i.angle.toFixed(4)},${i.animation}#${i.animFrame}${i.text ? `"${i.text}"` : ''}`);
     }
     return parts.join('\n');
   }
+}
+
+/** Global variables at their starting values. */
+export function initialGlobals(bundle: ProjectBundle): Map<string, VarValue> {
+  return new Map(Object.entries(bundle.project.globals ?? {}));
 }
 
 /** Keep the view inside the scene; centre it when the scene is smaller than the view. */

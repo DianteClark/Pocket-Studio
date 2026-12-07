@@ -1,12 +1,31 @@
-import { newId, type InstanceData, type LayerData, type ProjectBundle, type SceneFile } from '@pocket-studio/format';
+import {
+  newId,
+  type EventSheetFile,
+  type InstanceData,
+  type LayerData,
+  type ObjectFile,
+  type ProjectBundle,
+  type ProjectFile,
+  type SceneFile,
+} from '@pocket-studio/format';
 
 export interface ProjectFiles {
   scenes: Record<string, string>;
   objects: Record<string, string>;
+  events: Record<string, string>;
 }
+
+/** Which file an edit changes. Each is snapshotted whole for undo. */
+export type Target =
+  | { kind: 'scene'; id: string }
+  | { kind: 'events'; id: string }
+  | { kind: 'object'; id: string }
+  | { kind: 'project' };
 
 interface HistoryEntry {
   label: string;
+  target: Target;
+  /** Scene that was open, so undo returns you to it. */
   sceneId: string;
   before: string;
   after: string;
@@ -32,7 +51,7 @@ export class ProjectDoc {
 
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];
-  private pending: { label: string; before: string; selectionBefore: string[] } | null = null;
+  private pending: { label: string; target: Target; before: string; selectionBefore: string[] } | null = null;
   private listeners = new Set<(kind: ChangeKind) => void>();
 
   constructor(
@@ -52,6 +71,74 @@ export class ProjectDoc {
     return this.files.scenes[sceneId] ?? `scenes/${sceneId}.json`;
   }
 
+  /** The event sheet of the current scene, if it has one. */
+  get sheet(): EventSheetFile | undefined {
+    const id = this.scene.eventSheet;
+    return id ? this.bundle.events[id] : undefined;
+  }
+
+  /** Make sure the current scene has an event sheet (created empty, saved with the scene). */
+  ensureSheet(): EventSheetFile {
+    const existing = this.sheet;
+    if (existing) return existing;
+    let id = `${this.scene.id}-events`;
+    while (this.bundle.events[id]) id = `${this.scene.id}-events-${newId(4)}`;
+    const sheet: EventSheetFile = { id, name: `${this.scene.name} events`, events: [] };
+    this.bundle.events[id] = sheet;
+    this.files.events[id] = `events/${id}.json`;
+    this.scene.eventSheet = id;
+    this.dirty.add(this.pathOf({ kind: 'events', id }));
+    this.dirty.add(this.scenePath());
+    this.emit('data');
+    return sheet;
+  }
+
+  pathOf(t: Target): string {
+    switch (t.kind) {
+      case 'scene':
+        return this.scenePath(t.id);
+      case 'events':
+        return this.files.events[t.id] ?? `events/${t.id}.json`;
+      case 'object':
+        return this.files.objects[t.id] ?? `objects/${t.id}.json`;
+      case 'project':
+        return 'project.json';
+    }
+  }
+
+  private read(t: Target): unknown {
+    switch (t.kind) {
+      case 'scene':
+        return this.bundle.scenes[t.id];
+      case 'events':
+        return this.bundle.events[t.id];
+      case 'object':
+        return this.bundle.objects[t.id];
+      case 'project':
+        return this.bundle.project;
+    }
+  }
+
+  private write(t: Target, json: string) {
+    const v = JSON.parse(json);
+    switch (t.kind) {
+      case 'scene':
+        this.bundle.scenes[t.id] = v;
+        break;
+      case 'events':
+        this.bundle.events[t.id] = v;
+        break;
+      case 'object':
+        this.bundle.objects[t.id] = v;
+        break;
+      case 'project':
+        // Replace in place: other code holds a reference to bundle.project.
+        for (const k of Object.keys(this.bundle.project)) delete (this.bundle.project as unknown as Record<string, unknown>)[k];
+        Object.assign(this.bundle.project, v);
+        break;
+    }
+  }
+
   // ------------------------------------------------------------------ events
 
   /** Listen for changes. `kind` says whether scene data or only the selection changed. */
@@ -67,9 +154,9 @@ export class ProjectDoc {
   // ------------------------------------------------------------------ editing
 
   /** Start a change that may span many steps (a drag). Nested calls are ignored. */
-  begin(label: string) {
+  begin(label: string, target: Target = { kind: 'scene', id: this.sceneId }) {
     if (this.pending) return;
-    this.pending = { label, before: JSON.stringify(this.scene), selectionBefore: [...this.selection] };
+    this.pending = { label, target, before: JSON.stringify(this.read(target)), selectionBefore: [...this.selection] };
   }
 
   /** Notify listeners of a change still in progress (e.g. mid-drag), without recording it yet. */
@@ -82,13 +169,14 @@ export class ProjectDoc {
     const p = this.pending;
     if (!p) return;
     this.pending = null;
-    const after = JSON.stringify(this.scene);
+    const after = JSON.stringify(this.read(p.target));
     if (after === p.before) {
       this.emit('data');
       return;
     }
     this.undoStack.push({
       label: p.label,
+      target: p.target,
       sceneId: this.sceneId,
       before: p.before,
       after,
@@ -97,7 +185,7 @@ export class ProjectDoc {
     });
     if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
     this.redoStack = [];
-    this.dirty.add(this.scenePath());
+    this.dirty.add(this.pathOf(p.target));
     this.emit('data');
   }
 
@@ -106,7 +194,7 @@ export class ProjectDoc {
     const p = this.pending;
     if (!p) return;
     this.pending = null;
-    this.bundle.scenes[this.sceneId] = JSON.parse(p.before);
+    this.write(p.target, p.before);
     this.setSelection(p.selectionBefore, false);
     this.emit('data');
   }
@@ -115,11 +203,41 @@ export class ProjectDoc {
     return this.pending !== null;
   }
 
-  /** Make a one-shot change. */
+  /** Make a one-shot change to the current scene. */
   edit(label: string, fn: (scene: SceneFile) => void) {
     this.begin(label);
     try {
       fn(this.scene);
+    } finally {
+      this.commit();
+    }
+  }
+
+  /** Change an event sheet (one undo step). */
+  editSheet(sheetId: string, label: string, fn: (sheet: EventSheetFile) => void) {
+    this.begin(label, { kind: 'events', id: sheetId });
+    try {
+      fn(this.bundle.events[sheetId]!);
+    } finally {
+      this.commit();
+    }
+  }
+
+  /** Change project settings, e.g. global variables (one undo step). */
+  editProject(label: string, fn: (project: ProjectFile) => void) {
+    this.begin(label, { kind: 'project' });
+    try {
+      fn(this.bundle.project);
+    } finally {
+      this.commit();
+    }
+  }
+
+  /** Change an object type, e.g. its text (one undo step). */
+  editObject(objectId: string, label: string, fn: (object: ObjectFile) => void) {
+    this.begin(label, { kind: 'object', id: objectId });
+    try {
+      fn(this.bundle.objects[objectId]!);
     } finally {
       this.commit();
     }
@@ -142,20 +260,20 @@ export class ProjectDoc {
     const e = this.undoStack.pop();
     if (!e || this.pending) return;
     this.redoStack.push(e);
-    this.restore(e.sceneId, e.before, e.selectionBefore);
+    this.restore(e, e.before, e.selectionBefore);
   }
 
   redo() {
     const e = this.redoStack.pop();
     if (!e || this.pending) return;
     this.undoStack.push(e);
-    this.restore(e.sceneId, e.after, e.selectionAfter);
+    this.restore(e, e.after, e.selectionAfter);
   }
 
-  private restore(sceneId: string, json: string, selection: string[]) {
-    this.sceneId = sceneId;
-    this.bundle.scenes[sceneId] = JSON.parse(json);
-    this.dirty.add(this.scenePath(sceneId));
+  private restore(e: HistoryEntry, json: string, selection: string[]) {
+    this.sceneId = e.sceneId;
+    this.write(e.target, json);
+    this.dirty.add(this.pathOf(e.target));
     this.setSelection(selection, false);
     this.emit('data');
   }
@@ -262,10 +380,16 @@ export class ProjectDoc {
 
   /** Files to write: path → data. Call markSaved(paths) once written. */
   pendingWrites(): { path: string; data: unknown }[] {
+    const targets: Target[] = [
+      { kind: 'project' },
+      ...Object.keys(this.bundle.scenes).map((id) => ({ kind: 'scene' as const, id })),
+      ...Object.keys(this.bundle.events).map((id) => ({ kind: 'events' as const, id })),
+      ...Object.keys(this.bundle.objects).map((id) => ({ kind: 'object' as const, id })),
+    ];
     const out: { path: string; data: unknown }[] = [];
-    for (const path of this.dirty) {
-      const sceneId = Object.keys(this.bundle.scenes).find((id) => this.scenePath(id) === path);
-      if (sceneId) out.push({ path, data: this.bundle.scenes[sceneId] });
+    for (const t of targets) {
+      const path = this.pathOf(t);
+      if (this.dirty.has(path)) out.push({ path, data: this.read(t) });
     }
     return out;
   }

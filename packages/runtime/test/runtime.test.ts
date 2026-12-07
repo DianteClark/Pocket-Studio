@@ -44,6 +44,18 @@ describe('Input', () => {
     input.update();
     expect(input.released('jump')).toBe(true);
   });
+  it('a tap shorter than one tick still counts as one press', () => {
+    const input = new Input();
+    input.setKey('Space', true);
+    input.setKey('Space', false);
+    input.update();
+    expect(input.pressed('jump')).toBe(true);
+    expect(input.isDown('jump')).toBe(true);
+    input.update();
+    expect(input.isDown('jump')).toBe(false);
+    expect(input.released('jump')).toBe(true);
+  });
+
   it('keeps an action held while any of its keys is down', () => {
     const input = new Input();
     input.setKey('ArrowLeft', true);

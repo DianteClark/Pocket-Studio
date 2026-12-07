@@ -1,6 +1,7 @@
 {
   "backgroundColor": "#0e0e16",
-  "formatVersion": 1,
+  "formatVersion": 2,
+  "globals": {},
   "name": "Test Scene",
   "pixelArt": true,
   "resolution": {
