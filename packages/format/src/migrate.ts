@@ -12,12 +12,18 @@ export interface RawProject {
   project: Record<string, unknown>;
   scenes: Record<string, unknown>;
   objects: Record<string, unknown>;
+  events: Record<string, unknown>;
 }
 
 type Migration = (raw: RawProject) => RawProject;
 
 const MIGRATIONS: Record<number, Migration> = {
-  // 1: (raw) => { ...upgrade v1 → v2...; return raw; },
+  // v1 → v2: event sheets and global variables arrived. Old projects simply have none.
+  1: (raw) => {
+    raw.project.globals ??= {};
+    raw.events ??= {};
+    return raw;
+  },
 };
 
 export class NewerFormatError extends Error {

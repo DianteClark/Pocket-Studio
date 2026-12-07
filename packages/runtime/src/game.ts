@@ -3,8 +3,9 @@ import { Input } from './input.js';
 import { FixedStep } from './loop.js';
 import { DEG } from './math.js';
 import { Renderer, type Texture } from './renderer.js';
-import { drawObject, loadProjectTextures } from './sprites.js';
-import { World } from './world.js';
+import { drawObject, loadProjectTextures, TextRenderer, type DrawAssets } from './sprites.js';
+import { initialGlobals, World } from './world.js';
+import type { VarValue } from '@pocket-studio/format';
 
 export interface GameOptions {
   canvas: HTMLCanvasElement;
@@ -43,8 +44,11 @@ export class Game {
   readonly stats: GameStats = { fps: 0, logicMs: 0, renderMs: 0, instances: 0, quads: 0, drawCalls: 0, tick: 0 };
   /** Paused games still render (so the editor can show them) but don't tick. */
   paused = false;
+  /** Global variables: survive scene changes and "Restart scene", reset by restart(). */
+  globals: Map<string, VarValue>;
 
   private textures = new Map<string, Texture>();
+  private assets: DrawAssets;
   private raf = 0;
   private lastTime = -1;
   private resizeObserver: ResizeObserver | null = null;
@@ -56,13 +60,15 @@ export class Game {
     this.input = new Input();
     if (opts.inputTarget !== null) this.input.attach(opts.inputTarget ?? window);
     this.renderer = new Renderer(opts.canvas, project.resolution, { pixelArt: project.pixelArt });
+    this.assets = { textures: this.textures, text: new TextRenderer(this.renderer, project.pixelArt) };
+    this.globals = initialGlobals(this.bundle);
     this.world = this.createWorld(opts.scene ?? project.startScene);
   }
 
   private createWorld(sceneId: string): World {
     const scene = this.bundle.scenes[sceneId];
     if (!scene) throw new Error(`No scene with id "${sceneId}"`);
-    return new World(this.bundle, scene, this.input);
+    return new World(this.bundle, scene, this.input, undefined, this.globals);
   }
 
   /** Load every sprite sheet the project uses. Call before start(). */
@@ -97,13 +103,23 @@ export class Game {
   dispose() {
     this.stop();
     for (const t of this.textures.values()) t.dispose();
+    this.assets.text?.dispose();
     this.renderer.dispose();
   }
 
-  /** Restart the current (or another) scene from its saved state. */
+  /** Start over completely: the current (or another) scene, with global variables reset. */
   restart(sceneId = this.world.scene.id) {
+    this.globals = initialGlobals(this.bundle);
     this.world = this.createWorld(sceneId);
     this.loop.reset();
+  }
+
+  /** Advance one logic tick, including any scene change events asked for. */
+  step() {
+    this.input.update();
+    this.world.step(this.loop.step);
+    const p = this.world.pendingScene;
+    if (p) this.world = this.createWorld(p.scene ?? this.world.scene.id);
   }
 
   /** One display frame: run however many logic ticks are due, then draw. */
@@ -114,10 +130,7 @@ export class Game {
     let alpha = 1;
     if (!this.paused) {
       const r = this.loop.advance(dt);
-      for (let i = 0; i < r.steps; i++) {
-        this.input.update();
-        this.world.step(this.loop.step);
-      }
+      for (let i = 0; i < r.steps; i++) this.step();
       alpha = r.alpha;
     }
     const t1 = performance.now();
@@ -151,7 +164,7 @@ export class Game {
           x = Math.round(x);
           y = Math.round(y);
         }
-        drawObject(r, this.textures, inst.type, x, y, angle, inst.scaleX, inst.scaleY, inst.mirrored, inst.frame);
+        drawObject(r, this.assets, inst.type, x, y, angle, inst.scaleX, inst.scaleY, inst.mirrored, inst.frame, 1, inst.text);
       }
     }
     r.end();

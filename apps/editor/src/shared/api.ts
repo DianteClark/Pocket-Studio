@@ -7,8 +7,8 @@ export type LoadResponse =
       root: string;
       bundle: ProjectBundle;
       migrated: boolean;
-      /** Which file each scene/object id came from. */
-      files: { scenes: Record<string, string>; objects: Record<string, string> };
+      /** Which file each scene/object/event sheet id came from. */
+      files: { scenes: Record<string, string>; objects: Record<string, string>; events: Record<string, string> };
     }
   | { ok: false; root: string; error: string; issues: Issue[] };
 
@@ -33,5 +33,5 @@ export interface FileWrite {
 /** Only project data files may be written by the editor UI. */
 export function isWritablePath(path: string): boolean {
   if (path.includes('..') || path.startsWith('/') || path.includes('\\')) return false;
-  return path === 'project.json' || /^(scenes|objects)\/[A-Za-z0-9 _.-]+\.json$/.test(path);
+  return path === 'project.json' || /^(scenes|objects|events)\/[A-Za-z0-9 _.-]+\.json$/.test(path);
 }

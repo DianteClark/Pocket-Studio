@@ -20,8 +20,9 @@ const hero: ObjectFile = {
 
 function bundle(): ProjectBundle {
   return {
-    project: { formatVersion: 1, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000' },
+    project: { formatVersion: 2, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: {} },
     objects: { tile, hero },
+    events: {},
     scenes: {
       s: {
         id: 's', name: 'S', width: 640, height: 360, backgroundColor: '#123456',
@@ -33,7 +34,7 @@ function bundle(): ProjectBundle {
     },
   };
 }
-const files = { scenes: { s: 'scenes/s.json' }, objects: {} };
+const files = { scenes: { s: 'scenes/s.json' }, objects: {}, events: {} };
 
 describe('ProjectDoc', () => {
   it('records edits for undo and redo, including the selection', () => {
@@ -131,6 +132,39 @@ describe('ProjectDoc', () => {
   });
 });
 
+describe('ProjectDoc: sheets, project and objects', () => {
+  it('creates an event sheet for a scene on demand, saved with the scene', () => {
+    const doc = new ProjectDoc(bundle(), structuredClone(files));
+    const sheet = doc.ensureSheet();
+    expect(doc.scene.eventSheet).toBe(sheet.id);
+    expect(doc.ensureSheet()).toBe(sheet); // only once
+    expect(doc.pendingWrites().map((w) => w.path).sort()).toEqual([`events/${sheet.id}.json`, 'scenes/s.json']);
+  });
+
+  it('undoes sheet, project and object edits, each saving only its own file', () => {
+    const doc = new ProjectDoc(bundle(), structuredClone(files));
+    const sheet = doc.ensureSheet();
+    doc.markSaved(doc.pendingWrites().map((w) => w.path));
+
+    doc.editSheet(sheet.id, 'Add comment', (sh) => sh.events.push({ kind: 'comment', id: 'n1', text: 'hi' }));
+    doc.editProject('Add global', (p) => (p.globals.Score = 0));
+    doc.editObject('tile', 'Recolour', (o) => {
+      if (o.kind === 'box') o.color = '#ff0000';
+    });
+    expect(doc.pendingWrites().map((w) => w.path).sort()).toEqual([`events/${sheet.id}.json`, 'objects/tile.json', 'project.json']);
+
+    const project = doc.bundle.project;
+    doc.undo();
+    doc.undo();
+    expect(doc.bundle.project.globals).toEqual({});
+    expect(doc.bundle.project).toBe(project); // replaced in place, references stay valid
+    doc.undo();
+    expect(doc.sheet!.events).toEqual([]);
+    doc.redo();
+    expect(doc.sheet!.events).toHaveLength(1);
+  });
+});
+
 describe('geometry', () => {
   it('computes bounds from origin and scale', () => {
     expect(bounds({ id: 'a', object: 'hero', x: 8, y: 16 }, hero)).toEqual({ left: 0, top: 0, right: 16, bottom: 16 });
@@ -178,5 +212,6 @@ describe('isWritablePath', () => {
     expect(isWritablePath('art/hero.png')).toBe(false);
     expect(isWritablePath('scenes\\x.json')).toBe(false);
     expect(isWritablePath('scenes/sub/x.json')).toBe(false);
+    expect(isWritablePath('events/level1-events.json')).toBe(true);
   });
 });

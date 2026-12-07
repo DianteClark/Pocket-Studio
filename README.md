@@ -2,7 +2,7 @@
 
 An offline, all-in-one 2D game engine. Open it, and get a character moving on screen in under 30 seconds. Art, maps, sound, music and logic all live in one project and feed the running game live.
 
-> Status: early development (Milestone 2 in progress: the platformer engine and scene editor work; event sheets come next).
+> Status: early development (Milestone 2 in progress: platformer engine, scene editor and event sheets work; live editing and new projects come next).
 
 ## Goals
 
@@ -36,6 +36,7 @@ The editor opens on the starter level.
 | Duplicate / delete | **Ctrl+D** / **Delete** |
 | Pan / zoom | Middle-drag, right-drag or **Space**+drag to pan. **Ctrl**+scroll (or pinch) to zoom. **0** fits the whole scene. |
 | Grid snapping | **G** toggles it |
+| Game rules | Open the **Events** tab (**Ctrl+2**). Each event reads like a sentence: *Hero: On collision with Coin → Coin: Destroy, System: Add 1 to Coins.* Click **+ Event**, pick a condition, then **+ Add action**. Mistakes are flagged as you type. |
 | Play | **F5** or the **Play** button. Arrow keys / WASD to run, **Space** to jump. **Esc** to stop. |
 
 Changes save automatically.

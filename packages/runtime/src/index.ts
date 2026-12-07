@@ -11,7 +11,23 @@ export {
   type BehaviorType,
 } from './behaviors.js';
 export { overlaps, moveX, moveY, isOnGround, type Bounds } from './collision.js';
-export { clampCamera } from './world.js';
+export { clampCamera, initialGlobals } from './world.js';
+export {
+  CONDITIONS,
+  ACTIONS,
+  CONDITION_BY_TYPE,
+  ACTION_BY_TYPE,
+  COMPARISONS,
+  INPUT_ACTIONS,
+  PROPERTIES,
+  appliesTo,
+  type ConditionDef,
+  type ActionDef,
+  type ParamDef,
+  type ParamType,
+} from './events/catalog.js';
+export { compileExpr, ExprError, toText, OBJECT_PROPERTIES, type ExprEnv, type Value } from './events/expr.js';
+export { EventRunner, exprEnv, checkEventSheet, type EventProblem } from './events/runner.js';
 export { Rng, hashString, parseColor, packColor } from './math.js';
 export {
   drawObject,
@@ -21,4 +37,6 @@ export {
   restingFrame,
   hexToPacked,
   WHITE,
+  TextRenderer,
+  type DrawAssets,
 } from './sprites.js';

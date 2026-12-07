@@ -39,7 +39,14 @@
         </section>
       </aside>
 
+      <div class="stage-wrap">
+      <nav class="stage-tabs" role="tablist">
+        <button class="tab active" data-tab="scene" role="tab" title="Lay out the scene (Ctrl+1)">Scene</button>
+        <button class="tab" data-tab="events" role="tab" title="The scene's rules (Ctrl+2)">Events <span id="events-badge" class="badge error" hidden></span></button>
+      </nav>
       <div class="stage" id="stage">
+        <div id="events-host" class="events-host" hidden></div>
+        <div id="play-problems" class="play-problems" hidden></div>
         <canvas id="game" tabindex="0" aria-label="Game preview" hidden></canvas>
         <div id="stats" class="stats" hidden></div>
         <div id="hint" class="hint gone">Arrow keys or WASD to move · Space to jump · Esc to stop</div>
@@ -54,6 +61,7 @@
           <ul id="error-issues"></ul>
           <button id="error-open" class="btn primary">Open another project…</button>
         </section>
+      </div>
       </div>
 
       <aside class="sidebar right">

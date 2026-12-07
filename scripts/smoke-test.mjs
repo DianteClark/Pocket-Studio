@@ -98,7 +98,7 @@ try {
   const firstFrame = await page.evaluate(() => window.__firstFrameMs);
   check(firstFrame < 2000, `editor ready ${Math.round(firstFrame)} ms after page start (${Date.now() - t0} ms wall)`);
   check((await page.textContent('#project-name')) === 'Platformer Starter', 'project name shown');
-  check((await page.locator('.palette-item').count()) === 6, 'objects palette lists all 6 object types');
+  check((await page.locator('.palette-item').count()) === 7, 'objects palette lists all 7 object types');
   await page.screenshot({ path: 'test-results/01-editor.png' });
 
   // Select the hero by clicking it.
@@ -207,7 +207,7 @@ try {
   await page.screenshot({ path: 'test-results/03-playing.png' });
   await page.keyboard.up('ArrowRight');
   const ps = await stats();
-  check(ps.drawCalls <= 6, `play mode batches the level into ${ps.drawCalls} draw calls`);
+  check(ps.drawCalls <= 8, `play mode batches the level into ${ps.drawCalls} draw calls`);
   await stop();
   check(await page.isVisible('.scene-view'), 'Esc stops the game and returns to the editor');
   check((await docInst('hero1')).x === moved.x, 'playing does not change the scene being edited');
@@ -215,6 +215,89 @@ try {
   // Reload: the edits are still there.
   await openEditor(platformer);
   check((await docInst('hero1')).x === moved.x, 'edits survive a reload');
+
+  // ================================================================ events
+  console.log('\nEvents');
+  await page.keyboard.press('Control+2');
+  await page.waitForSelector('.events-view .ev-event');
+  check((await page.locator('.ev-event').count()) === 4, 'starter has 4 events');
+  check(await page.isHidden('#events-badge'), 'starter events have no problems');
+  await page.screenshot({ path: 'test-results/05-events.png' });
+
+  // Build "On action pressed → Add 5 to Coins" through the dialog.
+  await page.click('.ev-tools .btn.primary');
+  await page.click('.ace-dialog .subject:has-text("Controls")');
+  await page.click('.ace-dialog .def-item:has-text("On button pressed")');
+  await page.selectOption('.ace-dialog select', 'action');
+  await page.click('.ace-dialog .btn.primary:has-text("Done")');
+  const newEvent = page.locator('.ev-event').last();
+  await newEvent.locator('.btn.add-ace:has-text("Add action")').click();
+  await page.click('.ace-dialog .subject:has-text("System")');
+  await page.click('.ace-dialog .def-item:has-text("Add to global variable")');
+  await page.selectOption('.ace-dialog select', 'Coins');
+  const amount = page.locator('.ace-dialog input.expr');
+  await amount.fill('Coinz + 5');
+  check(await page.locator('.ace-dialog .btn.primary:has-text("Done")').isDisabled(), 'a typo in an expression disables Done');
+  check((await page.textContent('.ace-dialog .field-msg')).includes('Unknown name "Coinz"'), 'the typo is explained under the field');
+  await amount.fill('5');
+  await page.click('.ace-dialog .btn.primary:has-text("Done")');
+  const lastText = await newEvent.innerText();
+  check(/On action pressed/.test(lastText) && /Add 5 to Coins/.test(lastText), `new event reads as a sentence (${lastText.replace(/\s+/g, ' ').trim()})`);
+  check(await page.isHidden('#events-badge'), 'the new event has no problems');
+
+  // Undo / redo the action.
+  await page.keyboard.press('Control+z');
+  check(!/Add 5 to Coins/.test(await page.locator('.ev-event').last().innerText()), 'Ctrl+Z removes the action');
+  await page.keyboard.press('Control+Shift+z');
+  check(/Add 5 to Coins/.test(await page.locator('.ev-event').last().innerText()), 'Ctrl+Shift+Z puts it back');
+
+  // A broken event is flagged, then fixed.
+  await page.evaluate(() => {
+    const doc = window.__editor.doc;
+    doc.editSheet(doc.sheet.id, 'Break', (sh) => {
+      sh.events.at(-1).actions[0].params.value = 'Nope';
+    });
+  });
+  await page.waitForSelector('#events-badge:not([hidden])');
+  check((await page.textContent('#events-badge')) === '1', 'a broken expression shows a problem badge');
+  check((await page.locator('.ace.broken').count()) === 1, 'the broken action is marked in the sheet');
+  await page.keyboard.press('Control+z');
+  await page.waitForSelector('#events-badge[hidden]', { state: 'attached' });
+
+  // Saved to disk.
+  await page.waitForFunction(() => window.__editor.doc.dirty.size === 0, null, { timeout: 5000 });
+  const sheetFile = JSON.parse(readFileSync(join(tempProject, 'events/level1-events.json'), 'utf8'));
+  check(sheetFile.events.length === 5 && sheetFile.events.at(-1).actions[0].params.value === 5, 'the event sheet is saved to disk');
+
+  // Play: the rules work.
+  await play();
+  const g = () => page.evaluate(() => ({ coins: window.__game.globals.get('Coins'), text: window.__game.world.instancesOf('scoreText')[0]?.text, count: window.__game.world.instancesOf('coin').length, tick: window.__game.world.tick }));
+  await page.waitForTimeout(300);
+  check((await g()).text === 'Coins: 0 / 9', `score text starts at "Coins: 0 / 9" (${(await g()).text})`);
+  await page.keyboard.press('KeyX');
+  await page.waitForTimeout(150);
+  check((await g()).coins === 5, `pressing X runs the new event (Coins ${(await g()).coins})`);
+  await page.evaluate(() => {
+    const w = window.__game.world;
+    const coin = w.instancesOf('coin')[0];
+    const hero = w.getInstance('hero1');
+    hero.x = coin.x;
+    hero.y = coin.y + 8;
+  });
+  await page.waitForTimeout(150);
+  const afterCoin = await g();
+  check(afterCoin.coins === 6 && afterCoin.count === 8 && afterCoin.text === 'Coins: 6 / 9', `touching a coin collects it (${afterCoin.text}, ${afterCoin.count} left)`);
+  await page.screenshot({ path: 'test-results/06-coin-collected.png' });
+  await page.evaluate(() => {
+    const h = window.__game.world.getInstance('hero1');
+    h.x = 22 * 16 + 8;
+    h.y = 230;
+  });
+  await page.waitForFunction(() => window.__game.world.tick >= 1 && window.__game.world.tick < 30 && window.__game.world.instancesOf('coin').length === 9, null, { timeout: 5000 });
+  check((await g()).text === 'Coins: 0 / 9', 'falling into a pit restarts the level and resets the score');
+  await stop();
+  await page.keyboard.press('Control+1');
+  check(await page.isVisible('.scene-view'), 'Ctrl+1 returns to the scene');
 
   // ================================================================ engine (test scene)
   console.log('\nEngine stress test');

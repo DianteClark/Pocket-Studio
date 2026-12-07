@@ -47,7 +47,9 @@
       "type": "platformer"
     },
     {
-      "props": {},
+      "props": {
+        "bottom": false
+      },
       "type": "stayInScene"
     },
     {

@@ -1,5 +1,6 @@
 {
   "backgroundColor": "#7ec8f0",
+  "eventSheet": "level1-events",
   "height": 288,
   "id": "level1",
   "layers": [
@@ -445,60 +446,6 @@
           "id": "d20-1",
           "object": "dirt",
           "x": 320,
-          "y": 272
-        },
-        {
-          "id": "g21",
-          "object": "grass",
-          "x": 336,
-          "y": 240
-        },
-        {
-          "id": "d21-0",
-          "object": "dirt",
-          "x": 336,
-          "y": 256
-        },
-        {
-          "id": "d21-1",
-          "object": "dirt",
-          "x": 336,
-          "y": 272
-        },
-        {
-          "id": "g22",
-          "object": "grass",
-          "x": 352,
-          "y": 240
-        },
-        {
-          "id": "d22-0",
-          "object": "dirt",
-          "x": 352,
-          "y": 256
-        },
-        {
-          "id": "d22-1",
-          "object": "dirt",
-          "x": 352,
-          "y": 272
-        },
-        {
-          "id": "g23",
-          "object": "grass",
-          "x": 368,
-          "y": 240
-        },
-        {
-          "id": "d23-0",
-          "object": "dirt",
-          "x": 368,
-          "y": 256
-        },
-        {
-          "id": "d23-1",
-          "object": "dirt",
-          "x": 368,
           "y": 272
         },
         {
@@ -1165,60 +1112,6 @@
           "id": "d51-1",
           "object": "dirt",
           "x": 816,
-          "y": 272
-        },
-        {
-          "id": "g52",
-          "object": "grass",
-          "x": 832,
-          "y": 240
-        },
-        {
-          "id": "d52-0",
-          "object": "dirt",
-          "x": 832,
-          "y": 256
-        },
-        {
-          "id": "d52-1",
-          "object": "dirt",
-          "x": 832,
-          "y": 272
-        },
-        {
-          "id": "g53",
-          "object": "grass",
-          "x": 848,
-          "y": 240
-        },
-        {
-          "id": "d53-0",
-          "object": "dirt",
-          "x": 848,
-          "y": 256
-        },
-        {
-          "id": "d53-1",
-          "object": "dirt",
-          "x": 848,
-          "y": 272
-        },
-        {
-          "id": "g54",
-          "object": "grass",
-          "x": 864,
-          "y": 240
-        },
-        {
-          "id": "d54-0",
-          "object": "dirt",
-          "x": 864,
-          "y": 256
-        },
-        {
-          "id": "d54-1",
-          "object": "dirt",
-          "x": 864,
           "y": 272
         },
         {
@@ -1936,6 +1829,21 @@
       "name": "Player",
       "parallaxX": 1,
       "parallaxY": 1,
+      "visible": true
+    },
+    {
+      "id": "hud",
+      "instances": [
+        {
+          "id": "score",
+          "object": "scoreText",
+          "x": 8,
+          "y": 6
+        }
+      ],
+      "name": "HUD",
+      "parallaxX": 0,
+      "parallaxY": 0,
       "visible": true
     }
   ],

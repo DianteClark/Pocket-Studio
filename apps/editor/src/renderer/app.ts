@@ -1,6 +1,7 @@
 import { Game } from '@pocket-studio/runtime';
 import type { FileWrite, LoadResponse } from '../shared/api.js';
 import { ProjectDoc } from './editor/document.js';
+import { EventsView, GlobalsPanel } from './editor/events-view.js';
 import { Inspector, LayersPanel, ObjectPalette } from './editor/panels.js';
 import { SceneView } from './editor/scene-view.js';
 
@@ -24,6 +25,10 @@ export class App {
   private palette: ObjectPalette;
   private layers: LayersPanel;
   private inspector: Inspector;
+  readonly events: EventsView;
+  private globals: GlobalsPanel;
+  /** Which editor is showing in the middle. */
+  mode: 'scene' | 'events' = 'scene';
   private game: Game | null = null;
   private saveTimer = 0;
   private saving: Promise<void> | null = null;
@@ -46,6 +51,12 @@ export class App {
     $('palette').replaceChildren(this.palette.el);
     $('layers').replaceChildren(this.layers.el);
     $('inspector').replaceChildren(this.inspector.el);
+    this.events = new EventsView(this.doc, host.assetUrl);
+    this.globals = new GlobalsPanel(this.doc);
+    $('events-host').replaceChildren(this.events.el);
+    for (const tab of document.querySelectorAll<HTMLButtonElement>('.stage-tabs .tab')) {
+      tab.onclick = () => this.setMode(tab.dataset.tab as 'scene' | 'events');
+    }
 
     this.view.onStatus = (s) => {
       $('status-pos').textContent = s.x === null ? '' : `${s.x}, ${s.y}`;
@@ -62,6 +73,7 @@ export class App {
           this.inspector.render();
           if (kind === 'data') {
             this.layers.render();
+            this.globals.render();
             this.scheduleSave();
           }
         }
@@ -100,6 +112,29 @@ export class App {
     await this.saveNow();
     for (const d of this.disposers) d();
     this.view.destroy();
+    this.events.destroy();
+  }
+
+  /** Switch between laying out the scene and editing its events. */
+  setMode(mode: 'scene' | 'events') {
+    if (this.game) this.stopPlay();
+    this.mode = mode;
+    document.body.classList.toggle('mode-events', mode === 'events');
+    for (const tab of document.querySelectorAll<HTMLButtonElement>('.stage-tabs .tab')) {
+      tab.classList.toggle('active', tab.dataset.tab === mode);
+      tab.setAttribute('aria-selected', String(tab.dataset.tab === mode));
+    }
+    $('events-host').hidden = mode !== 'events';
+    this.view.el.hidden = mode !== 'scene';
+    $('inspector').replaceChildren(mode === 'events' ? this.globals.el : this.inspector.el);
+    if (mode === 'events') {
+      this.events.render();
+      this.events.el.focus();
+    } else {
+      this.view.requestDraw();
+      this.view.el.focus();
+    }
+    this.updateStatus();
   }
 
   // ------------------------------------------------------------------ toolbar
@@ -144,6 +179,12 @@ export class App {
     $('status-tool').textContent =
       t.kind === 'paint' ? `Painting ${d.bundle.objects[t.objectId]?.name ?? t.objectId} on “${layer}”` : 'Select';
     $('status-sel').textContent = d.selection.size ? `${d.selection.size} selected` : '';
+
+    const badge = $('events-badge');
+    const problems = this.events?.problemCount ?? 0;
+    badge.hidden = problems === 0;
+    badge.textContent = String(problems);
+    badge.title = `${problems} event problem${problems === 1 ? '' : 's'}`;
 
     const s = $('save-status');
     if (this.saveError) {
@@ -221,6 +262,7 @@ export class App {
       await game.load();
       if (this.game !== game) return; // stopped while loading
       game.start();
+      this.showPlayProblems(game);
       canvas.focus();
       $('hint').classList.remove('gone');
       window.addEventListener('keydown', () => $('hint').classList.add('gone'), { once: true });
@@ -240,12 +282,30 @@ export class App {
     document.body.classList.remove('playing');
     $('game').hidden = true;
     $('stats').hidden = true;
+    $('play-problems').hidden = true;
     $('play').textContent = '▶ Play';
     $('play').classList.remove('stop');
     clearTimeout(this.statsTimer);
     this.view.requestDraw();
     this.view.el.focus();
     this.updateStatus();
+  }
+
+  /** Tell the player (gently) when some events were skipped because they have problems. */
+  private showPlayProblems(game: Game) {
+    const el = $('play-problems');
+    const problems = game.world.eventProblems;
+    if (!problems.length) {
+      el.hidden = true;
+      return;
+    }
+    const events = new Set(problems.map((p) => p.eventNumber));
+    const show = document.createElement('button');
+    show.className = 'btn small';
+    show.textContent = 'Show';
+    show.onclick = () => this.setMode('events');
+    el.replaceChildren(`⚠ ${events.size} event${events.size === 1 ? '' : 's'} skipped: ${problems[0]!.message}${problems.length > 1 ? ' …' : ''} `, show);
+    el.hidden = false;
   }
 
   get playing() {
@@ -293,6 +353,11 @@ export class App {
       else void this.startPlay();
       return;
     }
+    if (mod && (e.code === 'Digit1' || e.code === 'Digit2')) {
+      e.preventDefault();
+      this.setMode(e.code === 'Digit1' ? 'scene' : 'events');
+      return;
+    }
 
     if (this.game) {
       if (e.code === 'Escape') this.stopPlay();
@@ -308,20 +373,26 @@ export class App {
       }
       return;
     }
-    if (typing) return;
+    if (typing || (e.target as HTMLElement).isContentEditable) return;
+    if (mod && e.code === 'KeyZ') {
+      e.preventDefault();
+      if (e.shiftKey) this.doc.redo();
+      else this.doc.undo();
+      return;
+    }
+    if (mod && e.code === 'KeyY') {
+      e.preventDefault();
+      this.doc.redo();
+      return;
+    }
+    // Everything below is for the scene editor; the events view handles its own keys.
+    if (this.mode !== 'scene' || document.querySelector('.modal-backdrop')) return;
 
     const d = this.doc;
     const v = this.view;
     const handled = () => e.preventDefault();
 
-    if (mod && e.code === 'KeyZ') {
-      handled();
-      if (e.shiftKey) d.redo();
-      else d.undo();
-    } else if (mod && e.code === 'KeyY') {
-      handled();
-      d.redo();
-    } else if (mod && e.code === 'KeyD') {
+    if (mod && e.code === 'KeyD') {
       handled();
       if (d.selection.size) d.edit('Duplicate', () => d.duplicateSelection(v.grid, 0));
     } else if (mod && e.code === 'KeyA') {

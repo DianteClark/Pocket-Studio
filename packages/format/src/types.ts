@@ -5,6 +5,7 @@
  *   project.json          ProjectFile
  *   scenes/*.json         SceneFile, one per scene
  *   objects/*.json        ObjectFile, one per object type
+ *   events/*.json         EventSheetFile, game logic (usually one per scene)
  *   art/, audio/, ...     assets referenced by relative path
  *   .engine/              caches (never read by the loader, ignored by Git)
  *
@@ -12,7 +13,7 @@
  * so renaming never breaks references.
  */
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export type Id = string;
 export type VarValue = number | string | boolean;
@@ -29,6 +30,8 @@ export interface ProjectFile {
   pixelArt: boolean;
   /** Colour shown outside the scene (letterbox bars). */
   backgroundColor: HexColor;
+  /** Global variables and their starting values (score, lives…). Shared by every scene. */
+  globals: Record<string, VarValue>;
 }
 
 export interface SceneFile {
@@ -37,6 +40,8 @@ export interface SceneFile {
   width: number;
   height: number;
   backgroundColor: HexColor;
+  /** Id of the event sheet that runs in this scene. */
+  eventSheet?: Id;
   /** Drawn back to front. */
   layers: LayerData[];
 }
@@ -106,12 +111,92 @@ export interface BoxObjectFile extends ObjectBase {
   color: HexColor;
 }
 
-export type ObjectFile = SpriteObjectFile | BoxObjectFile;
+/** A box of text, e.g. a score display. Text can be changed by events. */
+export interface TextObjectFile extends ObjectBase {
+  kind: 'text';
+  text: string;
+  /** Size of the text box; text is wrapped and aligned inside it. */
+  width: number;
+  height: number;
+  fontSize: number;
+  color: HexColor;
+  align: 'left' | 'center' | 'right';
+  /** Optional 1-pixel drop shadow, so text stays readable on any background. */
+  shadow?: HexColor;
+}
+
+export type ObjectFile = SpriteObjectFile | BoxObjectFile | TextObjectFile;
 export type ObjectKind = ObjectFile['kind'];
+
+// ---------------------------------------------------------------------------
+// Event sheets
+// ---------------------------------------------------------------------------
+
+/**
+ * A parameter value. Numbers and text are written as expressions
+ * ("Score + 1", "\"Coins: \" + Coins"); choices (an object, a comparison, an
+ * input action) are plain strings; switches are booleans.
+ */
+export type ParamValue = string | number | boolean;
+
+export interface ConditionData {
+  id: Id;
+  /** Catalog name, e.g. "object.collidesWith". */
+  type: string;
+  /** Object type this condition tests (omitted for System / Input conditions). */
+  object?: Id;
+  params: Record<string, ParamValue>;
+  /** True = the condition is inverted ("is NOT overlapping"). */
+  negated?: boolean;
+}
+
+export interface ActionData {
+  id: Id;
+  /** Catalog name, e.g. "object.destroy". */
+  type: string;
+  /** Object type the action applies to (omitted for System actions). */
+  object?: Id;
+  params: Record<string, ParamValue>;
+}
+
+/** "When all of these are true, do these" — plus sub-events that run only if this one does. */
+export interface EventBlock {
+  kind: 'event';
+  id: Id;
+  conditions: ConditionData[];
+  actions: ActionData[];
+  children: EventItem[];
+  disabled?: boolean;
+}
+
+/** A named, collapsible bundle of events that can be switched off together. */
+export interface EventGroup {
+  kind: 'group';
+  id: Id;
+  name: string;
+  children: EventItem[];
+  disabled?: boolean;
+}
+
+export interface EventComment {
+  kind: 'comment';
+  id: Id;
+  text: string;
+}
+
+export type EventItem = EventBlock | EventGroup | EventComment;
+
+export interface EventSheetFile {
+  id: Id;
+  name: string;
+  /** Run top to bottom, every tick. */
+  events: EventItem[];
+}
 
 /** A whole project loaded into memory: what the runtime consumes. */
 export interface ProjectBundle {
   project: ProjectFile;
   scenes: Record<Id, SceneFile>;
   objects: Record<Id, ObjectFile>;
+  events: Record<Id, EventSheetFile>;
 }

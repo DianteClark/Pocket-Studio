@@ -42,16 +42,19 @@ An offline, all-in-one 2D game engine where someone gets a character moving on s
 | Builds | Vite (UI), esbuild (Electron main) |
 | Tests | Vitest (logic), real-Chromium smoke test, Electron self-test |
 
-## Project format (version 1)
+## Project format (version 2)
 
 ```
 MyGame/
-  project.json        name, resolution, start scene, pixel-art mode, colours
-  scenes/*.json       one per scene: layers → placed instances
-  objects/*.json      one per object type: sprite sheet + animations, or a placeholder box; behaviors; variables
+  project.json        name, resolution, start scene, pixel-art mode, colours, global variables
+  scenes/*.json       one per scene: layers → placed instances; which event sheet runs
+  objects/*.json      one per object type: sprite sheet + animations, a placeholder box, or text; behaviors; variables
+  events/*.json       event sheets: events (conditions → actions, sub-events), groups, comments
   art/, audio/ …      assets, referenced by project-relative path
   .engine/            caches; safe to delete, ignored by Git
 ```
+
+Version 1 projects (no events, no globals) upgrade automatically on load.
 
 Stable ids for everything, sorted pretty-printed JSON, a format version with automatic migrations, and validation that reports every problem with file, path and a plain-language message.
 
@@ -65,12 +68,23 @@ Stable ids for everything, sorted pretty-printed JSON, a format version with aut
 - Input is mapped to named actions (`left`, `jump`) and latched once per tick.
 - Budgets: 5,000 moving sprites at 60 fps on a mid-range laptop; under 1 MB of engine code in a web export before assets (currently ~21 KB including the editor UI).
 
+## Events
+
+Event sheets are the no-code logic: each event is "when all these conditions are true, do these actions", with optional sub-events that only run when their parent does.
+
+- **Catalog** (`packages/runtime/src/events/catalog.ts`): every condition and action describes itself (name, help text, parameters, the sentence shown in the sheet) and compiles itself into a closure. The editor builds its pickers from the same entries, so the two can't disagree.
+- **Picking**: object conditions narrow down which copies of an object the actions apply to ("On collision with Coin" → destroy *that* coin). Sub-events inherit the picks.
+- **Triggers** (⚡) fire once at a moment: start of scene, button pressed, collision begins.
+- **Expressions** (`events/expr.ts`): `"Coins: " + Coins`, `Hero.X - 16`, `random(1, 6)`, `Lives <= 0 ? "Game over" : ""`. Compiled once to closures (no `eval`); names are checked at compile time and errors are explained in plain words.
+- **Problems** (unknown names, missing objects) are reported with event numbers. The editor flags them as you type; when playing, only the broken events are skipped.
+- **Globals** live on the Game and survive "Restart scene" and scene changes.
+
 ## Milestones
 
 | | Milestone | Playable result |
 | --- | --- | --- |
 | M1 | Foundation: repo, format, runtime core, Electron shell | Test scene of sprites moving at 60 fps, loaded from a project folder |
-| M2 | First playable editor: scene editor, event sheets, platformer/top-down behaviors, live editing | A starter platformer with a character moving within 30 s of a new project |
+| M2 | First playable editor: platformer engine ✓, scene editor ✓, event sheets ✓, live editing + new projects | A starter platformer with a character moving within 30 s of a new project |
 | M3 | Debugger, state machines, rewind | The "why didn't it fire?" inspector on real games |
 | M4 | Maps and audio: tilemap editor, sound designer, music studio | Full levels with sound and music, edited while the game runs |
 | M5 | Art tools: pixel + animation editor, paint mode, asset browser | A game whose every asset was made inside the engine |

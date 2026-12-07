@@ -51,10 +51,18 @@ export class ObjectPalette {
   }
 }
 
-async function drawThumb(c: HTMLCanvasElement, o: ObjectFile, assetUrl: (p: string) => string) {
+export async function drawThumb(c: HTMLCanvasElement, o: ObjectFile, assetUrl: (p: string) => string) {
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
   const S = c.width;
+  if (o.kind === 'text') {
+    ctx.fillStyle = o.color.slice(0, 7);
+    ctx.font = `bold ${Math.round(S * 0.42)}px ui-monospace, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Aa', S / 2, S / 2 + 1);
+    return;
+  }
   if (o.kind === 'box') {
     const k = Math.min((S - 12) / o.width, (S - 12) / o.height, 4);
     const w = Math.max(4, o.width * k);
@@ -221,6 +229,16 @@ export class Inspector {
         this.number('Scale X', () => all((i) => i.scaleX, 1), setAll('Scale', (i, v) => (i.scaleX = v === 1 ? undefined : clean(v)))),
         this.number('Scale Y', () => all((i) => i.scaleY, 1), setAll('Scale', (i, v) => (i.scaleY = v === 1 ? undefined : clean(v)))),
       ),
+      ...(type?.kind === 'text' && !many
+        ? [
+            this.text('Text (every copy)', () => {
+              const t = this.doc.bundle.objects[type.id];
+              return t?.kind === 'text' ? t.text : '';
+            }, (v) => this.doc.editObject(type.id, 'Edit text', (o) => {
+              if (o.kind === 'text') o.text = v;
+            })),
+          ]
+        : []),
       h('label', { className: 'field' }, h('span', {}, 'Layer'), layerSelect),
       h(
         'div',

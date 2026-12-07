@@ -1,0 +1,31 @@
+{
+  "animations": {
+    "bounce": {
+      "fps": 8,
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": true
+    }
+  },
+  "behaviors": [
+    {
+      "props": {
+        "speed": 50
+      },
+      "type": "bounce"
+    }
+  ],
+  "defaultAnimation": "bounce",
+  "frameHeight": 16,
+  "frameWidth": 16,
+  "id": "blob",
+  "image": "art/blob.png",
+  "kind": "sprite",
+  "name": "Blob",
+  "originX": 0.5,
+  "originY": 0.5
+}
