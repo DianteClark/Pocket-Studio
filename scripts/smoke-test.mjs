@@ -304,7 +304,11 @@ try {
   await play();
   await page.click('#split');
   check(await page.isVisible('.scene-view'), 'Edit while playing shows the editor next to the game');
-  const tick0 = await page.evaluate(() => window.__game.world.tick);
+  // Tag the running world: if anything restarted the game, the tag would be gone.
+  const tick0 = await page.evaluate(() => {
+    window.__game.world.__smokeTag = 'still-the-same-game';
+    return window.__game.world.tick;
+  });
 
   // Tune the hero's jump in the inspector while the game runs.
   const heroBox = await centreOf('hero1');
@@ -339,8 +343,8 @@ try {
   const coinAfter = await page.evaluate((id) => window.__game.world.getInstance(id).x, liveCoin);
   const coinInEditor = (await docInst(liveCoin)).x;
   check(coinAfter === coinInEditor && coinAfter - coinBefore > 20, `dragging a coin moves it in the running game (${coinAfter - coinBefore} px, matching the editor)`);
-  const tick1 = await page.evaluate(() => window.__game.world.tick);
-  check(tick1 > tick0 + 30, 'the game kept running through the edits (no restart)');
+  const after = await page.evaluate(() => ({ tick: window.__game.world.tick, tag: window.__game.world.__smokeTag }));
+  check(after.tag === 'still-the-same-game' && after.tick > tick0, `the game kept running through the edits, no restart (tick ${tick0} → ${after.tick})`);
   await page.screenshot({ path: 'test-results/07-edit-while-playing.png' });
 
   // Undo the jump change: the game follows.
