@@ -28,6 +28,7 @@ export type ParamType =
   | 'animation'
   | 'layer'
   | 'state' // a state of the object's state machine
+  | 'tileLayer' // a tile layer of the scene ('' = the first one)
   | 'boolean';
 
 export interface ParamDef {
@@ -573,6 +574,42 @@ export const CONDITIONS: ConditionDef[] = [
       }),
   },
   {
+    type: 'tiles.compareAt',
+    category: 'system',
+    name: 'Tile at position',
+    description: 'Check which tile is at a point in the scene, e.g. under the Hero’s feet. Empty cells are -1.',
+    display: 'Tile at ({x}, {y}) on {layer} {comparison} {tile}',
+    params: [
+      { id: 'x', name: 'X', type: 'number', default: 0 },
+      { id: 'y', name: 'Y', type: 'number', default: 0 },
+      { id: 'layer', name: 'Tile layer', type: 'tileLayer', default: '' },
+      comparison,
+      { id: 'tile', name: 'Tile number', type: 'number', default: 0 },
+    ],
+    invertible: true,
+    compile: (p) => {
+      const x = ex(p, 'x');
+      const y = ex(p, 'y');
+      const t = ex(p, 'tile');
+      const layer = str(p, 'layer') || undefined;
+      const op = str(p, 'comparison');
+      const cmp = compare(op);
+      return (ctx, neg) => {
+        const map = ctx.world.tileLayer(layer)?.tiles;
+        const px = toNumber(x(ctx));
+        const py = toNumber(y(ctx));
+        const tile = map ? map.atPoint(px, py) : -1;
+        const want = t(ctx);
+        explain(ctx, () =>
+          map
+            ? `Tile at (${fmt(px)}, ${fmt(py)}) is ${tile < 0 ? 'empty (-1)' : tile}, ${neg ? 'inverted: ' : ''}${needs(op, want)}`
+            : 'This scene has no tile layer',
+        );
+        return cmp(tile, want) !== neg;
+      };
+    },
+  },
+  {
     type: 'state.onEnter',
     category: 'object',
     name: 'On entering state',
@@ -863,6 +900,52 @@ export const ACTIONS: ActionDef[] = [
     compile: (p, info) => {
       const t = ex(p, 'text');
       return each(info.object!.id, (c, i) => (i.text = toText(t(c))));
+    },
+  },
+  {
+    type: 'tiles.set',
+    category: 'system',
+    name: 'Set tile',
+    description: 'Place a tile at a point in the scene (the cell under it). Terrain tiles fix up their edges, and their neighbours’, like painting in the editor.',
+    display: 'Set tile {tile} at ({x}, {y}) on {layer}',
+    params: [
+      { id: 'tile', name: 'Tile number', type: 'number', default: 0 },
+      { id: 'x', name: 'X', type: 'number', default: 0 },
+      { id: 'y', name: 'Y', type: 'number', default: 0 },
+      { id: 'layer', name: 'Tile layer', type: 'tileLayer', default: '' },
+    ],
+    compile: (p) => {
+      const t = ex(p, 'tile');
+      const x = ex(p, 'x');
+      const y = ex(p, 'y');
+      const layer = str(p, 'layer') || undefined;
+      return (ctx) => {
+        const map = ctx.world.tileLayer(layer)?.tiles;
+        if (!map) return;
+        const tile = Math.floor(toNumber(t(ctx)));
+        map.set(Math.floor(toNumber(x(ctx)) / map.tileWidth), Math.floor(toNumber(y(ctx)) / map.tileHeight), tile < 0 ? -1 : tile);
+      };
+    },
+  },
+  {
+    type: 'tiles.erase',
+    category: 'system',
+    name: 'Erase tile',
+    description: 'Remove the tile at a point in the scene, e.g. a breakable block. Terrain around it fixes up its edges.',
+    display: 'Erase tile at ({x}, {y}) on {layer}',
+    params: [
+      { id: 'x', name: 'X', type: 'number', default: 0 },
+      { id: 'y', name: 'Y', type: 'number', default: 0 },
+      { id: 'layer', name: 'Tile layer', type: 'tileLayer', default: '' },
+    ],
+    compile: (p) => {
+      const x = ex(p, 'x');
+      const y = ex(p, 'y');
+      const layer = str(p, 'layer') || undefined;
+      return (ctx) => {
+        const map = ctx.world.tileLayer(layer)?.tiles;
+        if (map) map.set(Math.floor(toNumber(x(ctx)) / map.tileWidth), Math.floor(toNumber(y(ctx)) / map.tileHeight), -1);
+      };
     },
   },
   {

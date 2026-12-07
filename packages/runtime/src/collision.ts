@@ -21,18 +21,25 @@ export function overlaps(a: Bounds, b: Bounds): boolean {
 }
 
 /**
- * First solid overlapping `inst` at its current position.
+ * First solid object or solid tile overlapping `inst` at its current position.
  * One-way platforms only count when `fallingFrom` is given (the object's
  * bottom edge before this move) and that edge was at or above the platform's
  * top: you can jump up through them and land on them, but not get stuck inside.
  */
-export function solidOverlapping(world: World, inst: Instance, fallingFrom?: number): Instance | undefined {
+export function solidOverlapping(world: World, inst: Instance, fallingFrom?: number): Bounds | undefined {
   for (const s of world.solids) {
     if (s === inst || s.destroyed) continue;
     if (s.solid === 'oneWay') {
       if (fallingFrom === undefined || fallingFrom > s.top + EPS) continue;
     }
     if (overlaps(inst, s)) return s;
+  }
+  // Solid tiles. Only layers that move with the camera (parallax 1) collide.
+  for (const layer of world.layers) {
+    const map = layer.tiles;
+    if (!map?.hasSolid || layer.data.parallaxX !== 1 || layer.data.parallaxY !== 1) continue;
+    const hit = map.solidOverlapping(inst, fallingFrom, EPS);
+    if (hit) return hit;
   }
   return undefined;
 }

@@ -135,7 +135,7 @@ registerBehavior('eightDirection', {
           dy *= Math.SQRT1_2;
         }
         // Walls (solids) block movement; slide along them instead of sticking.
-        if (world.solids.length) {
+        if (world.hasSolids) {
           moveX(world, inst, dx * speed * dt);
           moveY(world, inst, dy * speed * dt);
         } else {

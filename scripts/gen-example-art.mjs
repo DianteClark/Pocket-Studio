@@ -175,28 +175,71 @@ mkdirSync(proot, { recursive: true });
   writeFileSync(join(proot, 'hero.png'), png(s.w, s.h, s.buf));
 }
 
-// ---------- ground: 2 frames. 0 grass top, 1 dirt ----------
+// ---------- ground tileset: 4 columns × 5 rows of 16×16 tiles ----------
+// Tiles 0–15: the "Ground" terrain, tile number = neighbour mask
+// (up 1, right 2, down 4, left 8: which sides have more ground).
+// Open sides get a grass cap (top), a dark rim (sides, bottom) and rounded
+// outer corners. Tiles 16–19: decorations (tuft, flowers, rock, mushroom).
 {
-  const FW = 16, FH = 16;
-  const s = sheet(FW, FH, 2);
+  const T = 16, COLS = 4, ROWS = 5;
+  const w = T * COLS, h = T * ROWS;
+  const buf = Buffer.alloc(w * h * 4);
+  const put = (tile, x, y, c, a = 255) => {
+    const px = (tile % COLS) * T + x, py = Math.floor(tile / COLS) * T + y;
+    const i = (py * w + px) * 4;
+    buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]; buf[i + 3] = a;
+  };
+  const clear = (tile, x, y) => put(tile, x, y, [0, 0, 0], 0);
   const grass = hex('#6cc24a'), grassLight = hex('#a2e06b'), grassDark = hex('#3f8f3a'),
-    dirt = hex('#8a5a3b'), dirtDark = hex('#6b4329'), dirtLight = hex('#a7714b'), pebble = hex('#c59a72');
-  // deterministic speckle
-  const speck = (x, y, k) => ((x * 73856093) ^ (y * 19349663) ^ (k * 83492791)) >>> 0;
-  for (let f = 0; f < 2; f++)
-    for (let y = 0; y < FH; y++)
-      for (let x = 0; x < FW; x++) {
-        let c = dirt;
-        const r = speck(x, y, f) % 100;
-        if (r < 10) c = dirtDark; else if (r < 15) c = dirtLight; else if (r < 17) c = pebble;
-        s.set(f, x, y, c);
+    dirt = hex('#8a5a3b'), dirtDark = hex('#6b4329'), dirtLight = hex('#a7714b'), pebble = hex('#c59a72'), rim = hex('#4f3020');
+  // Speckle uses scene-independent pixel coordinates so neighbouring tiles join seamlessly.
+  const speck = (x, y) => ((x * 73856093) ^ (y * 19349663) ^ 83492791) >>> 0;
+  for (let mask = 0; mask < 16; mask++) {
+    const up = mask & 1, right = mask & 2, down = mask & 4, left = mask & 8;
+    for (let y = 0; y < T; y++)
+      for (let x = 0; x < T; x++) {
+        const r = speck(x, y) % 100;
+        let c = r < 10 ? dirtDark : r < 15 ? dirtLight : r < 17 ? pebble : dirt;
+        if (!left && x === 0) c = rim;
+        if (!right && x === T - 1) c = rim;
+        if (!down && y === T - 1) c = rim;
+        put(mask, x, y, c);
       }
-  // grass cap on frame 0 with a wavy edge
-  for (let x = 0; x < FW; x++) {
-    const depth = 4 + ((x * 7) % 3 === 0 ? 1 : 0);
-    for (let y = 0; y < depth; y++) s.set(0, x, y, y === 0 ? grassLight : y === depth - 1 ? grassDark : grass);
+    if (!up) {
+      // Grass cap with a wavy lower edge; it wraps a little down open sides.
+      for (let x = 0; x < T; x++) {
+        const depth = 4 + ((x * 7) % 3 === 0 ? 1 : 0);
+        for (let y = 0; y < depth; y++) put(mask, x, y, y === 0 ? grassLight : y === depth - 1 ? grassDark : grass);
+      }
+      for (let y = 4; y < 7; y++) {
+        if (!left) put(mask, 0, y, grassDark);
+        if (!right) put(mask, T - 1, y, grassDark);
+      }
+    }
+    // Round the outer corners.
+    const corner = (cx, cy) => { clear(mask, cx, cy); };
+    if (!up && !left) corner(0, 0);
+    if (!up && !right) corner(T - 1, 0);
+    if (!down && !left) corner(0, T - 1);
+    if (!down && !right) corner(T - 1, T - 1);
   }
-  writeFileSync(join(proot, 'ground.png'), png(s.w, s.h, s.buf));
+  // Decorations, drawn on transparent tiles.
+  const tuft = 16, flowers = 17, rock = 18, shroom = 19;
+  for (const [x, y] of [[4, 15], [5, 13], [5, 14], [6, 12], [6, 15], [7, 14], [8, 11], [8, 13], [9, 14], [10, 12], [10, 15], [11, 14]]) put(tuft, x, y, grass);
+  for (const [x, y] of [[5, 15], [8, 15], [11, 15], [7, 15], [9, 15]]) put(tuft, x, y, grassDark);
+  for (const [x, y, c] of [[4, 11, '#ff7a90'], [11, 10, '#ffd447'], [8, 12, '#9ad0ff']]) {
+    put(flowers, x, y, hex(c)); put(flowers, x - 1, y, hex(c)); put(flowers, x + 1, y, hex(c)); put(flowers, x, y - 1, hex(c)); put(flowers, x, y + 1, hex(c));
+    put(flowers, x, y, hex('#fff1a8'));
+    for (let yy = y + 2; yy < 16; yy++) put(flowers, x, yy, grassDark);
+  }
+  for (let y = 10; y < 16; y++)
+    for (let x = 3; x < 13; x++) {
+      const dx = (x - 7.5) / 4.6, dy = (y - 15) / 5;
+      if (dx * dx + dy * dy <= 1) put(rock, x, y, y < 12 ? hex('#c9c6d6') : x < 6 ? hex('#a9a6ba') : hex('#7d7a90'));
+    }
+  for (let y = 9; y < 13; y++) for (let x = 4; x < 12; x++) if ((x - 7.5) ** 2 / 16 + (y - 12.5) ** 2 / 12 <= 1) put(shroom, x, y, y === 9 || (x + y) % 5 ? hex('#e04f5f') : hex('#ffffff'));
+  for (let y = 13; y < 16; y++) for (let x = 6; x < 10; x++) put(shroom, x, y, hex('#f2e6d0'));
+  writeFileSync(join(proot, 'ground-tiles.png'), png(w, h, buf));
 }
 
 // ---------- plank: one-way platform, 16x8 ----------

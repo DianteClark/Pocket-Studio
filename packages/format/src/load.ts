@@ -17,6 +17,7 @@ export interface ProjectFiles {
   scenes: Record<string, string>;
   objects: Record<string, string>;
   events: Record<string, string>;
+  tilesets: Record<string, string>;
 }
 
 export class ProjectLoadError extends Error {
@@ -89,6 +90,7 @@ export async function loadProject(source: FileSource): Promise<LoadResult> {
   const scenes = await readFolder(source, 'scenes', issues);
   const objects = await readFolder(source, 'objects', issues);
   const events = await readFolder(source, 'events', issues);
+  const tilesets = await readFolder(source, 'tilesets', issues);
   if (issues.length) throw new ProjectLoadError(issues);
 
   const raw: RawProject = {
@@ -96,10 +98,11 @@ export async function loadProject(source: FileSource): Promise<LoadResult> {
     scenes: scenes.items,
     objects: objects.items,
     events: events.items,
+    tilesets: tilesets.items,
   };
   const m = migrate(raw);
   const bundle = m.raw as unknown as ProjectBundle;
-  const files = { scenes: scenes.files, objects: objects.files, events: events.files };
+  const files = { scenes: scenes.files, objects: objects.files, events: events.files, tilesets: tilesets.files };
 
   const problems = validateBundle(bundle, files);
   if (problems.length) throw new ProjectLoadError(problems);

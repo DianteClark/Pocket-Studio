@@ -13,6 +13,7 @@ export interface RawProject {
   scenes: Record<string, unknown>;
   objects: Record<string, unknown>;
   events: Record<string, unknown>;
+  tilesets?: Record<string, unknown>;
 }
 
 type Migration = (raw: RawProject) => RawProject;
@@ -28,6 +29,11 @@ const MIGRATIONS: Record<number, Migration> = {
   // version bump makes older Pocket Studio refuse v3 files instead of silently
   // dropping their state machines.
   2: (raw) => raw,
+  // v3 → v4: tilesets and tile layers arrived. Old projects have none.
+  3: (raw) => {
+    raw.tilesets ??= {};
+    return raw;
+  },
 };
 
 export class NewerFormatError extends Error {

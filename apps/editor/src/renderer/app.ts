@@ -4,8 +4,9 @@ import { DebugPanel } from './editor/debug-panel.js';
 import { ProjectDoc } from './editor/document.js';
 import { EventsView, GlobalsPanel } from './editor/events-view.js';
 import { StatesView, locateInMachines } from './editor/states-view.js';
+import { TilePalette } from './editor/tile-palette.js';
 import { Inspector, LayersPanel, ObjectPalette } from './editor/panels.js';
-import { SceneView } from './editor/scene-view.js';
+import { SceneView, type Tool } from './editor/scene-view.js';
 
 export interface Host {
   assetUrl(path: string): string;
@@ -23,6 +24,16 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
  */
 type Mode = 'scene' | 'events' | 'states';
 
+/** "Ground", "tile 17" or "eraser", for the status bar. */
+function tileBrushName(bundle: LoadedProject['bundle'], t: Extract<Tool, { kind: 'tiles' }>): string {
+  const b = t.brush;
+  if (b.kind === 'erase') return 'eraser';
+  if (b.kind === 'tile') return `tile ${b.tile}`;
+  const layer = Object.values(bundle.scenes).flatMap((s) => s.layers).find((l) => l.id === t.layerId);
+  const ts = layer?.tiles && bundle.tilesets[layer.tiles.tileset];
+  return ts?.terrains?.find((x) => x.id === b.terrain)?.name ?? 'terrain';
+}
+
 export class App {
   readonly doc: ProjectDoc;
   readonly view: SceneView;
@@ -32,6 +43,9 @@ export class App {
   readonly events: EventsView;
   private globals: GlobalsPanel;
   readonly states: StatesView;
+  private tilePalette: TilePalette;
+  /** Image files in the project (for "New tileset"). */
+  private images: string[] = [];
   readonly debug: DebugPanel;
   /** Events that pause the game when they run. Kept for this editing session, not saved. */
   readonly breakpoints = new Set<string>();
@@ -62,7 +76,10 @@ export class App {
     this.palette = new ObjectPalette(this.doc, this.view, host.assetUrl);
     this.layers = new LayersPanel(this.doc, this.view);
     this.inspector = new Inspector(this.doc, this.view, () => this.layers.render());
-    $('palette').replaceChildren(this.palette.el);
+    this.tilePalette = new TilePalette(this.doc, this.view, host.assetUrl, () => this.images);
+    this.images = res.images ?? [];
+    $('palette').replaceChildren(this.palette.el, this.tilePalette.el);
+    this.layers.onActiveChange = () => this.tilePalette.sync();
     $('layers').replaceChildren(this.layers.el);
     $('inspector').replaceChildren(this.inspector.el);
     const bps = {
@@ -98,6 +115,8 @@ export class App {
     };
     this.view.onToolChange = () => {
       this.palette.sync();
+      this.tilePalette.sync();
+      this.layers.render();
       this.updateStatus();
     };
 
@@ -107,6 +126,7 @@ export class App {
           this.inspector.render();
           if (kind === 'data') {
             this.layers.render();
+            this.tilePalette.sync();
             this.globals.render();
             this.scheduleSave();
             this.queueHotReload();
@@ -226,7 +246,11 @@ export class App {
     const t = this.view.tool;
     const layer = d.layer(this.view.activeLayer)?.name ?? '';
     $('status-tool').textContent =
-      t.kind === 'paint' ? `Painting ${d.bundle.objects[t.objectId]?.name ?? t.objectId} on “${layer}”` : 'Select';
+      t.kind === 'paint'
+        ? `Painting ${d.bundle.objects[t.objectId]?.name ?? t.objectId} on “${layer}”`
+        : t.kind === 'tiles'
+          ? `${{ brush: 'Painting', rect: 'Rectangle of', fill: 'Filling with' }[t.mode]} ${tileBrushName(d.bundle, t)} on “${layer}”`
+          : 'Select';
     $('status-sel').textContent = d.selection.size ? `${d.selection.size} selected` : '';
 
     const badge = $('events-badge');
@@ -641,6 +665,7 @@ export class App {
     const d = this.doc;
     const v = this.view;
     const handled = () => e.preventDefault();
+    if (this.tilePalette.handleKey(e)) return handled();
 
     if (mod && e.code === 'KeyD') {
       handled();

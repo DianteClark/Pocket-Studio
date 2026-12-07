@@ -7,12 +7,14 @@ import {
   type ProjectBundle,
   type ProjectFile,
   type SceneFile,
+  type TilesetFile,
 } from '@pocket-studio/format';
 
 export interface ProjectFiles {
   scenes: Record<string, string>;
   objects: Record<string, string>;
   events: Record<string, string>;
+  tilesets: Record<string, string>;
 }
 
 /** Which file an edit changes. Each is snapshotted whole for undo. */
@@ -20,6 +22,7 @@ export type Target =
   | { kind: 'scene'; id: string }
   | { kind: 'events'; id: string }
   | { kind: 'object'; id: string }
+  | { kind: 'tileset'; id: string }
   | { kind: 'project' };
 
 interface HistoryEntry {
@@ -101,6 +104,8 @@ export class ProjectDoc {
         return this.files.events[t.id] ?? `events/${t.id}.json`;
       case 'object':
         return this.files.objects[t.id] ?? `objects/${t.id}.json`;
+      case 'tileset':
+        return this.files.tilesets[t.id] ?? `tilesets/${t.id}.json`;
       case 'project':
         return 'project.json';
     }
@@ -114,6 +119,8 @@ export class ProjectDoc {
         return this.bundle.events[t.id];
       case 'object':
         return this.bundle.objects[t.id];
+      case 'tileset':
+        return this.bundle.tilesets[t.id];
       case 'project':
         return this.bundle.project;
     }
@@ -130,6 +137,9 @@ export class ProjectDoc {
         break;
       case 'object':
         this.bundle.objects[t.id] = v;
+        break;
+      case 'tileset':
+        this.bundle.tilesets[t.id] = v;
         break;
       case 'project':
         // Replace in place: other code holds a reference to bundle.project.
@@ -241,6 +251,24 @@ export class ProjectDoc {
     } finally {
       this.commit();
     }
+  }
+
+  /** Change a tileset, e.g. which tiles are solid (one undo step). */
+  editTileset(tilesetId: string, label: string, fn: (tileset: TilesetFile) => void) {
+    this.begin(label, { kind: 'tileset', id: tilesetId });
+    try {
+      fn(this.bundle.tilesets[tilesetId]!);
+    } finally {
+      this.commit();
+    }
+  }
+
+  /** Add a new tileset file to the project (saved with the next autosave). */
+  addTileset(tileset: TilesetFile) {
+    this.bundle.tilesets[tileset.id] = tileset;
+    this.files.tilesets[tileset.id] = `tilesets/${tileset.id}.json`;
+    this.dirty.add(this.pathOf({ kind: 'tileset', id: tileset.id }));
+    this.emit('data');
   }
 
   get canUndo() {
@@ -385,6 +413,7 @@ export class ProjectDoc {
       ...Object.keys(this.bundle.scenes).map((id) => ({ kind: 'scene' as const, id })),
       ...Object.keys(this.bundle.events).map((id) => ({ kind: 'events' as const, id })),
       ...Object.keys(this.bundle.objects).map((id) => ({ kind: 'object' as const, id })),
+      ...Object.keys(this.bundle.tilesets).map((id) => ({ kind: 'tileset' as const, id })),
     ];
     const out: { path: string; data: unknown }[] = [];
     for (const t of targets) {

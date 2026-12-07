@@ -2160,3 +2160,137 @@ body.playing.split .states-host {
   text-transform: none;
   letter-spacing: 0;
 }
+
+/* ------------------------------------------------------------------ tiles */
+
+.tile-palette {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.tile-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tile-head h3 {
+  margin: 0;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tile-layer-name {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tile-modes {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.tile-modes .btn.on {
+  border-color: var(--accent);
+  background: rgba(108, 140, 255, 0.18);
+  color: var(--text);
+}
+
+.tile-modes .btn:last-child {
+  margin-left: auto;
+}
+
+.tile-terrains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.terrain-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font: 12px/1.2 inherit;
+  cursor: pointer;
+}
+
+.terrain-item:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.terrain-item.active {
+  border-color: var(--accent);
+  background: rgba(108, 140, 255, 0.14);
+  color: var(--text);
+}
+
+.terrain-item .thumb {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.terrain-item small {
+  color: var(--faint);
+  font-size: 10px;
+}
+
+.eraser-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--danger);
+}
+
+.tile-grid {
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 6px;
+  background:
+    repeating-conic-gradient(#20202b 0% 25%, #191921 0% 50%) 0 0 / 12px 12px;
+}
+
+.tile-sheet {
+  display: block;
+  max-width: 100%;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+.layer-row .count.tiles {
+  color: var(--accent-2);
+}
+
+.tileset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tileset-preview {
+  align-self: flex-start;
+  max-width: 100%;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  background:
+    repeating-conic-gradient(#20202b 0% 25%, #191921 0% 50%) 0 0 / 12px 12px;
+}
+
+.modal.new-tileset {
+  width: min(520px, calc(100vw - 40px));
+}

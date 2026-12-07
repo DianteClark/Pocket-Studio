@@ -1,9 +1,10 @@
-import type { InstanceData, LayerData, ObjectFile, ProjectBundle, SceneFile, VarValue } from '@pocket-studio/format';
+import { decodeTiles, setTile as setTileOn, tileAt, type InstanceData, type LayerData, type ObjectFile, type ProjectBundle, type SceneFile, type VarValue } from '@pocket-studio/format';
 import { createBehavior, type BehaviorInstance } from './behaviors.js';
 import { EventRunner, type EventProblem } from './events/runner.js';
 import type { EventTracer } from './events/trace.js';
 import type { Input } from './input.js';
 import { hashString, Rng } from './math.js';
+import { TileMap } from './tiles.js';
 
 export type InstanceInit = Pick<InstanceData, 'x' | 'y' | 'angle' | 'scaleX' | 'scaleY' | 'variables'>;
 
@@ -15,7 +16,7 @@ export interface WorldState {
   camera: { x: number; y: number };
   prevCamera: { x: number; y: number };
   globals: [string, VarValue][];
-  layers: { id: string; instances: InstanceState[] }[];
+  layers: { id: string; instances: InstanceState[]; tiles?: Int32Array; tileCols?: number }[];
   events: Map<string, unknown> | null;
 }
 
@@ -155,6 +156,8 @@ const NO_INSTANCES: readonly Instance[] = Object.freeze([]);
 
 export class Layer {
   instances: Instance[] = [];
+  /** The tile grid, on tile layers. */
+  tiles: TileMap | null = null;
   constructor(public data: LayerData) {}
   get id() {
     return this.data.id;
@@ -211,10 +214,26 @@ export class World {
     this.viewHeight = bundle.project.resolution.height;
     for (const ld of scene.layers) {
       const layer = new Layer(ld);
+      layer.tiles = this.makeTiles(ld);
       this.layers.push(layer);
       for (const inst of ld.instances) this.add(layer, inst.id, inst.object, inst);
     }
     this.compileEvents();
+  }
+
+  private makeTiles(ld: LayerData): TileMap | null {
+    const tileset = ld.tiles && this.bundle.tilesets?.[ld.tiles.tileset];
+    return tileset ? new TileMap(tileset, ld.tiles!) : null;
+  }
+
+  /** Does anything block movement (solid objects or solid tiles)? */
+  get hasSolids(): boolean {
+    return this.solids.length > 0 || this.layers.some((l) => l.tiles?.hasSolid);
+  }
+
+  /** A layer by id, or the first tile layer when no id is given. */
+  tileLayer(layerId?: string): Layer | undefined {
+    return layerId ? this.layers.find((l) => l.id === layerId && l.tiles) : this.layers.find((l) => l.tiles);
   }
 
   private compileEvents() {
@@ -323,6 +342,7 @@ export class World {
       globals: structuredClone([...this.globals]),
       layers: this.layers.map((l) => ({
         id: l.id,
+        ...(l.tiles ? { tiles: l.tiles.grid.cells.slice(), tileCols: l.tiles.grid.cols } : {}),
         instances: l.instances
           .filter((i) => !i.destroyed)
           .map((i) => ({
@@ -373,6 +393,11 @@ export class World {
       const data = this.scene.layers.find((l) => l.id === ls.id) ?? existing.get(ls.id)?.data;
       if (!data) continue;
       const layer = new Layer(data);
+      layer.tiles = this.makeTiles(data);
+      if (layer.tiles && ls.tiles && ls.tileCols !== undefined) {
+        layer.tiles.grid = { cols: ls.tileCols, rows: ls.tileCols ? ls.tiles.length / ls.tileCols : 0, cells: ls.tiles.slice() };
+        layer.tiles.changed = true;
+      }
       this.layers.push(layer);
       for (const is of ls.instances) {
         const type = this.bundle.objects[is.type];
@@ -466,6 +491,11 @@ export class World {
     if (nextScene) {
       const prevScene = prev.scenes[this.scene.id] ?? this.scene;
       if (JSON.stringify(prevScene) !== JSON.stringify(nextScene)) this.patchScene(prevScene, nextScene);
+      // Tileset edits (solid tiles, terrains) apply even when the scene itself didn't change.
+      for (const layer of this.layers) {
+        const ts = layer.tiles && next.tilesets?.[layer.tiles.tileset.id];
+        if (layer.tiles && ts && ts !== layer.tiles.tileset) layer.tiles.setTileset(ts);
+      }
       const prevSheet = prevScene.eventSheet ? prev.events?.[prevScene.eventSheet] : undefined;
       const nextSheet = nextScene.eventSheet ? next.events?.[nextScene.eventSheet] : undefined;
       if (JSON.stringify(prevSheet) !== JSON.stringify(nextSheet)) recompile = true;
@@ -494,6 +524,7 @@ export class World {
     }
     for (const gone of byId.values()) for (const i of gone.instances) i.destroy();
     this.layers = layers;
+    for (const layer of layers) this.patchTiles(layer, prev.layers.find((l) => l.id === layer.id)?.tiles);
     const layerOf = (id: string) => this.layers.find((l) => l.id === id)!;
 
     // Instances placed in the editor.
@@ -545,6 +576,39 @@ export class World {
       layer.instances.sort((p, q) => order(p) - order(q));
     }
     for (const layer of this.layers) for (const i of layer.instances) i.layer = layer;
+  }
+
+  /**
+   * Bring a tile layer up to date with the edited project. If the game hasn't
+   * changed any tiles, take the edited grid as is; otherwise apply just the
+   * cells the editor changed, so tiles the game dug out or placed stay that way.
+   */
+  private patchTiles(layer: Layer, before: LayerData['tiles']) {
+    const now = layer.data.tiles;
+    const tileset = now && this.bundle.tilesets?.[now.tileset];
+    if (!now || !tileset) {
+      layer.tiles = null;
+      return;
+    }
+    const map = layer.tiles;
+    if (!map || !before || before.tileset !== now.tileset) {
+      layer.tiles = new TileMap(tileset, now);
+      return;
+    }
+    map.setTileset(tileset);
+    if (JSON.stringify(before.rows) === JSON.stringify(now.rows)) return;
+    if (!map.changed) {
+      map.grid = decodeTiles(now.rows);
+      return;
+    }
+    const a = decodeTiles(before.rows);
+    const b = decodeTiles(now.rows);
+    for (let r = 0; r < Math.max(a.rows, b.rows); r++) {
+      for (let c = 0; c < Math.max(a.cols, b.cols); c++) {
+        const t = tileAt(b, c, r);
+        if (tileAt(a, c, r) !== t) map.grid = setTileOn(map.grid, c, r, t);
+      }
+    }
   }
 
   /** Move the camera so (x, y) is centred, kept inside the scene. */

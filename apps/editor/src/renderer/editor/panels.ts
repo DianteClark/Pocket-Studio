@@ -94,6 +94,8 @@ export async function drawThumb(c: HTMLCanvasElement, o: ObjectFile, assetUrl: (
 
 export class LayersPanel {
   readonly el = h('div', { className: 'layers' });
+  /** Called when a different layer becomes the one being painted. */
+  onActiveChange: () => void = () => {};
 
   constructor(
     private doc: ProjectDoc,
@@ -113,12 +115,19 @@ export class LayersPanel {
         this.render();
         this.view.requestDraw();
       };
-      const count = h('span', { className: 'count' }, String(layer.instances.length));
+      const count = layer.tiles
+        ? h('span', { className: 'count tiles', title: 'Tile layer' }, `▦ ${layer.instances.length || ''}`.trim())
+        : h('span', { className: 'count' }, String(layer.instances.length));
       const row = h('div', { className: `layer-row${this.view.activeLayer === layer.id ? ' active' : ''}`, title: 'Click to paint on this layer' }, eye, h('span', { className: 'name' }, layer.name), count);
       row.dataset.layerId = layer.id;
       row.onclick = () => {
         this.view.activeLayer = layer.id;
+        // Painting tiles follows the chosen layer if it's a tile layer.
+        const t = this.view.tool;
+        if (t.kind === 'tiles' && layer.tiles) this.view.setTool({ ...t, layerId: layer.id });
+        else if (t.kind === 'tiles') this.view.setTool({ kind: 'select' });
         this.render();
+        this.onActiveChange();
       };
       return row;
     });

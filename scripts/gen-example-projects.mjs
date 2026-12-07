@@ -25,7 +25,7 @@ const layer = (id, name, instances, parallax = 1) => ({ id, name, parallaxX: par
 {
   const P = 'topdown';
   const W = 30, H = 20, T = 16;
-  write(P, 'project.json', { formatVersion: 3, name: 'Top-down Starter', resolution: { width: 320, height: 180 }, startScene: 'world', pixelArt: true, backgroundColor: '#0e0e16', globals: { Gems: 0, Total: 0 } });
+  write(P, 'project.json', { formatVersion: 4, name: 'Top-down Starter', resolution: { width: 320, height: 180 }, startScene: 'world', pixelArt: true, backgroundColor: '#0e0e16', globals: { Gems: 0, Total: 0 } });
   write(P, 'objects/explorer.json', sprite('explorer', 'Explorer', 'art/explorer.png', 16, 16,
     { idle: { frames: [0, 1], fps: 2, loop: true }, walk: { frames: [2, 0, 3, 0], fps: 10, loop: true } }, 'idle', [
       { type: 'eightDirection', props: { speed: 80, walkAnimation: 'walk', idleAnimation: 'idle' } },
@@ -88,7 +88,7 @@ const layer = (id, name, instances, parallax = 1) => ({ id, name, parallaxX: par
 // =====================================================================
 {
   const P = 'blank';
-  write(P, 'project.json', { formatVersion: 3, name: 'My Game', resolution: { width: 320, height: 180 }, startScene: 'main', pixelArt: true, backgroundColor: '#0e0e16', globals: {} });
+  write(P, 'project.json', { formatVersion: 4, name: 'My Game', resolution: { width: 320, height: 180 }, startScene: 'main', pixelArt: true, backgroundColor: '#0e0e16', globals: {} });
   write(P, 'objects/player.json', { id: 'player', kind: 'box', name: 'Player', width: 12, height: 16, color: '#6c8cff', originX: 0.5, originY: 1, behaviors: [
     { type: 'platformer', props: {} },
     { type: 'stayInScene', props: {} },

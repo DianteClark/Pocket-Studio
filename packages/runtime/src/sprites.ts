@@ -1,4 +1,4 @@
-import type { ObjectFile, TextObjectFile } from '@pocket-studio/format';
+import type { ObjectFile, TextObjectFile, TileGrid, TilesetFile } from '@pocket-studio/format';
 import { packColor } from './math.js';
 import type { Renderer, Texture } from './renderer.js';
 
@@ -181,6 +181,41 @@ export function drawObject(
   }
 }
 
+/**
+ * Draw the visible part of a tile grid. `view` is the area on screen in
+ * scene pixels (for this layer's camera), so off-screen tiles cost nothing.
+ */
+export function drawTiles(
+  r: Renderer,
+  assets: DrawAssets,
+  tileset: TilesetFile,
+  grid: TileGrid,
+  view: { x: number; y: number; width: number; height: number },
+  alpha = 1,
+) {
+  const tex = assets.textures.get(tileset.image);
+  if (!tex) return;
+  const tw = tileset.tileWidth;
+  const th = tileset.tileHeight;
+  const perRow = Math.max(1, Math.floor(tex.width / tw));
+  const c0 = Math.max(0, Math.floor(view.x / tw));
+  const r0 = Math.max(0, Math.floor(view.y / th));
+  const c1 = Math.min(grid.cols - 1, Math.floor((view.x + view.width) / tw));
+  const r1 = Math.min(grid.rows - 1, Math.floor((view.y + view.height) / th));
+  const color = alpha === 1 ? WHITE : packColor(1, 1, 1, alpha);
+  const u = tw / tex.width;
+  const v = th / tex.height;
+  for (let row = r0; row <= r1; row++) {
+    for (let col = c0; col <= c1; col++) {
+      const t = grid.cells[row * grid.cols + col]!;
+      if (t < 0) continue;
+      const fx = t % perRow;
+      const fy = (t - fx) / perRow;
+      r.quad(tex, col * tw, row * th, tw, th, 0, 0, 0, fx * u, fy * v, (fx + 1) * u, (fy + 1) * v, color);
+    }
+  }
+}
+
 export function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -198,9 +233,11 @@ export async function loadProjectTextures(
   objects: Iterable<ObjectFile>,
   assetUrl: (path: string) => string,
   into = new Map<string, Texture>(),
+  tilesets: Iterable<TilesetFile> = [],
 ): Promise<Map<string, Texture>> {
   const paths = new Set<string>();
   for (const o of objects) if (o.kind === 'sprite' && !into.has(o.image)) paths.add(o.image);
+  for (const t of tilesets) if (!into.has(t.image)) paths.add(t.image);
   await Promise.all(
     [...paths].map(async (path) => {
       into.set(path, r.createTexture(await loadImage(assetUrl(path))));

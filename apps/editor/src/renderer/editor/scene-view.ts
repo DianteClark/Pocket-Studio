@@ -1,5 +1,6 @@
-import type { InstanceData, ObjectFile } from '@pocket-studio/format';
-import { drawObject, hexToPacked, loadProjectTextures, Renderer, restingFrame, TextRenderer, type DrawAssets, type Texture } from '@pocket-studio/runtime';
+import { drawObject, drawTiles, hexToPacked, loadProjectTextures, Renderer, restingFrame, TextRenderer, type DrawAssets, type Texture } from '@pocket-studio/runtime';
+import { encodeTiles, tileAt, type InstanceData, type LayerData, type ObjectFile, type TileGrid, type TilesetFile } from '@pocket-studio/format';
+import { floodCells, gridOf, lineCells, paintCells, pickBrush, rectCells, type TileBrush, type TileMode } from './tiles-model.js';
 import type { ProjectDoc } from './document.js';
 import {
   cellPlacement,
@@ -12,7 +13,11 @@ import {
   type Rect,
 } from './geometry.js';
 
-export type Tool = { kind: 'select' } | { kind: 'paint'; objectId: string };
+export type Tool =
+  | { kind: 'select' }
+  | { kind: 'paint'; objectId: string }
+  /** Paint tiles on a tile layer. */
+  | { kind: 'tiles'; layerId: string; brush: TileBrush; mode: TileMode };
 
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; camX: number; camY: number }
@@ -27,7 +32,8 @@ type Drag =
       selectOnlyOnClick: string | null;
     }
   | { kind: 'marquee'; x0: number; y0: number; x1: number; y1: number; base: Set<string> }
-  | { kind: 'paint'; erase: boolean; lastX: number; lastY: number };
+  | { kind: 'paint'; erase: boolean; lastX: number; lastY: number }
+  | { kind: 'tiles'; erase: boolean; startC: number; startR: number; lastC: number; lastR: number; grid: TileGrid; changed: boolean };
 
 export interface ViewStatus {
   x: number | null;
@@ -121,8 +127,14 @@ export class SceneView {
   }
 
   async load() {
-    await loadProjectTextures(this.renderer, Object.values(this.doc.bundle.objects), this.assetUrl, this.textures);
+    await loadProjectTextures(this.renderer, Object.values(this.doc.bundle.objects), this.assetUrl, this.textures, Object.values(this.doc.bundle.tilesets));
     this.requestDraw();
+  }
+
+  /** Load images added since (e.g. a new tileset). */
+  async loadMissingTextures() {
+    const missing = Object.values(this.doc.bundle.tilesets).some((t) => !this.textures.has(t.image));
+    if (missing) await this.load();
   }
 
   destroy() {
@@ -238,7 +250,8 @@ export class SceneView {
 
   setTool(tool: Tool) {
     this.tool = tool;
-    this.el.classList.toggle('painting', tool.kind === 'paint');
+    if (tool.kind === 'tiles') this.activeLayer = tool.layerId;
+    this.el.classList.toggle('painting', tool.kind !== 'select');
     this.onToolChange(tool);
     this.requestDraw();
   }
@@ -262,6 +275,11 @@ export class SceneView {
     if (e.button === 1 || (e.button === 0 && this.spaceDown) || (e.button === 2 && this.tool.kind === 'select')) {
       this.drag = { kind: 'pan', sx: p.x, sy: p.y, camX: this.cam.x, camY: this.cam.y };
       this.el.classList.add('panning');
+      return;
+    }
+
+    if (this.tool.kind === 'tiles') {
+      this.tileDown(e, w.x, w.y);
       return;
     }
 
@@ -324,6 +342,8 @@ export class SceneView {
       const rect = normaliseRect(d.x0, d.y0, d.x1, d.y1);
       const inside = instancesInRect(this.doc.scene, this.doc.bundle.objects, rect, this.skipLayer).map((i) => i.id);
       this.doc.setSelection([...d.base, ...inside]);
+    } else if (d.kind === 'tiles') {
+      this.tileMove(d, w.x, w.y);
     } else if (d.kind === 'paint') {
       // Fill in between samples so fast strokes don't leave gaps.
       const steps = Math.max(1, Math.ceil(Math.hypot(w.x - d.lastX, w.y - d.lastY) / (this.grid / 2)));
@@ -349,6 +369,8 @@ export class SceneView {
       else if (d.selectOnlyOnClick) this.doc.setSelection([d.selectOnlyOnClick]);
     } else if (d.kind === 'paint') {
       this.doc.commit();
+    } else if (d.kind === 'tiles') {
+      this.tileUp(d);
     }
     this.requestDraw();
   };
@@ -417,6 +439,69 @@ export class SceneView {
     this.doc.setSelection([inst.id], false);
   }
 
+  // ------------------------------------------------------------------ tiles
+
+  /** The tile layer and tileset the tile tool paints on, if it's usable. */
+  private tileTarget(): { layer: LayerData; tileset: TilesetFile; bounds: { cols: number; rows: number } } | null {
+    if (this.tool.kind !== 'tiles') return null;
+    const layer = this.doc.layer(this.tool.layerId);
+    const tileset = layer?.tiles && this.doc.bundle.tilesets[layer.tiles.tileset];
+    if (!layer || !tileset || this.hiddenLayers.has(layer.id)) return null;
+    const s = this.doc.scene;
+    return { layer, tileset, bounds: { cols: Math.ceil(s.width / tileset.tileWidth), rows: Math.ceil(s.height / tileset.tileHeight) } };
+  }
+
+  private cellAt(tileset: TilesetFile, x: number, y: number): [number, number] {
+    return [Math.floor(x / tileset.tileWidth), Math.floor(y / tileset.tileHeight)];
+  }
+
+  private tileDown(e: PointerEvent, x: number, y: number) {
+    const t = this.tileTarget();
+    if (!t || this.tool.kind !== 'tiles') return;
+    const [c, r] = this.cellAt(t.tileset, x, y);
+    const cached = gridOf(t.layer)!;
+    // Work on a copy: the cached grid belongs to the rows as they were before this stroke.
+    const grid = { cols: cached.cols, rows: cached.rows, cells: cached.cells.slice() };
+    if (e.altKey && e.button === 0) {
+      // Eyedropper: pick up the tile (or terrain) under the mouse.
+      this.setTool({ ...this.tool, brush: pickBrush(grid, t.tileset, c, r) });
+      return;
+    }
+    const erase = e.button === 2;
+    this.doc.begin(erase ? 'Erase tiles' : this.tool.mode === 'fill' ? 'Fill tiles' : 'Paint tiles');
+    const d: Extract<Drag, { kind: 'tiles' }> = { kind: 'tiles', erase, startC: c, startR: r, lastC: c, lastR: r, grid, changed: false };
+    this.drag = d;
+    if (this.tool.mode === 'fill') this.applyTiles(d, floodCells(grid, t.tileset, c, r, t.bounds));
+    else if (this.tool.mode === 'brush') this.applyTiles(d, [[c, r]]);
+  }
+
+  private tileMove(d: Extract<Drag, { kind: 'tiles' }>, x: number, y: number) {
+    const t = this.tileTarget();
+    if (!t || this.tool.kind !== 'tiles') return;
+    const [c, r] = this.cellAt(t.tileset, x, y);
+    if (c === d.lastC && r === d.lastR) return;
+    if (this.tool.mode === 'brush') this.applyTiles(d, lineCells(d.lastC, d.lastR, c, r));
+    d.lastC = c;
+    d.lastR = r;
+  }
+
+  private tileUp(d: Extract<Drag, { kind: 'tiles' }>) {
+    if (this.tool.kind === 'tiles' && this.tool.mode === 'rect') this.applyTiles(d, rectCells(d.startC, d.startR, d.lastC, d.lastR));
+    this.doc.commit();
+  }
+
+  /** Paint cells into the layer (part of the current stroke's undo step). */
+  private applyTiles(d: Extract<Drag, { kind: 'tiles' }>, cells: [number, number][]) {
+    const t = this.tileTarget();
+    if (!t || this.tool.kind !== 'tiles') return;
+    const res = paintCells(d.grid, t.tileset, cells, d.erase ? { kind: 'erase' } : this.tool.brush, t.bounds);
+    if (!res.changed) return;
+    d.grid = res.grid;
+    d.changed = true;
+    t.layer.tiles!.rows = encodeTiles(res.grid);
+    this.doc.preview();
+  }
+
   private placement(type: ObjectFile, x: number, y: number): { x: number; y: number } | null {
     if (this.snap) return cellPlacement(type, x, y, this.grid);
     return { x: Math.round(x), y: Math.round(y) };
@@ -450,8 +535,11 @@ export class SceneView {
     r.resize(W, H);
     r.begin(EDITOR_BG, EDITOR_BG, this.cam.x, this.cam.y, this.cam.zoom * dpr);
     r.quad(r.white, 0, 0, scene.width, scene.height, 0, 0, 0, 0, 0, 1, 1, hexToPacked(scene.backgroundColor));
+    const view = { x: this.cam.x, y: this.cam.y, width: rect.width / this.cam.zoom, height: rect.height / this.cam.zoom };
     for (const layer of scene.layers) {
       if (this.hiddenLayers.has(layer.id)) continue;
+      const tileset = layer.tiles && bundle.tilesets[layer.tiles.tileset];
+      if (tileset) drawTiles(r, this.assets, tileset, gridOf(layer)!, view);
       for (const inst of layer.instances) {
         const type = bundle.objects[inst.object];
         if (!type) continue;
@@ -460,6 +548,8 @@ export class SceneView {
     }
     const ghost = this.ghost();
     if (ghost) drawObject(r, this.assets, ghost.type, ghost.x, ghost.y, 0, 1, 1, false, restingFrame(ghost.type), 0.55);
+    const tilePreview = this.tilePreview();
+    if (tilePreview) drawTiles(r, this.assets, tilePreview.tileset, tilePreview.grid, view, 0.85);
     r.end();
 
     // Overlay pass: grid, outlines, marquee.
@@ -498,6 +588,56 @@ export class SceneView {
     if (this.tool.kind === 'paint' && this.mouse && (d?.kind === 'paint' ? d.erase : false)) {
       this.eraseCursor(c, this.mouse.x, this.mouse.y);
     }
+    this.tileCursor(c);
+  }
+
+  /** Cells the tile tool would paint now: the hovered cell, or the rectangle being dragged. */
+  private tileCursorCells(): { tileset: TilesetFile; cells: [number, number][] } | null {
+    const t = this.tileTarget();
+    if (!t || !this.mouse || this.tool.kind !== 'tiles') return null;
+    const d = this.drag;
+    if (d?.kind === 'tiles' && this.tool.mode === 'rect') return { tileset: t.tileset, cells: rectCells(d.startC, d.startR, d.lastC, d.lastR) };
+    if (d?.kind === 'pan') return null;
+    return { tileset: t.tileset, cells: [this.cellAt(t.tileset, this.mouse.x, this.mouse.y)] };
+  }
+
+  /** Semi-transparent preview of the brush (or the rectangle) before it's painted. */
+  private tilePreview(): { tileset: TilesetFile; grid: TileGrid } | null {
+    const t = this.tileTarget();
+    const cur = this.tileCursorCells();
+    if (!t || !cur || this.tool.kind !== 'tiles' || this.tool.brush.kind === 'erase' || this.tool.mode === 'fill') return null;
+    if (this.drag?.kind === 'tiles' && (this.drag.erase || this.tool.mode === 'brush')) return null;
+    const grid = gridOf(t.layer)!;
+    const copy = { cols: grid.cols, rows: grid.rows, cells: grid.cells.slice() };
+    const painted = paintCells(copy, t.tileset, cur.cells, this.tool.brush, t.bounds).grid;
+    // Only the cells that differ (terrain edges around them included).
+    const out = { cols: painted.cols, rows: painted.rows, cells: new Int32Array(painted.cells.length).fill(-1) };
+    for (let r = 0; r < painted.rows; r++)
+      for (let c = 0; c < painted.cols; c++) {
+        const v = painted.cells[r * painted.cols + c]!;
+        if (v !== tileAt(grid, c, r)) out.cells[r * out.cols + c] = v;
+      }
+    return { tileset: t.tileset, grid: out };
+  }
+
+  private tileCursor(c: CanvasRenderingContext2D) {
+    const cur = this.tileCursorCells();
+    if (!cur || this.tool.kind !== 'tiles') return;
+    const erase = this.drag?.kind === 'tiles' ? this.drag.erase : this.tool.brush.kind === 'erase';
+    const { tileWidth: tw, tileHeight: th } = cur.tileset;
+    const cs = cur.cells;
+    const c0 = Math.min(...cs.map((x) => x[0]));
+    const r0 = Math.min(...cs.map((x) => x[1]));
+    const c1 = Math.max(...cs.map((x) => x[0]));
+    const r1 = Math.max(...cs.map((x) => x[1]));
+    const a = this.toScreen(c0 * tw, r0 * th);
+    const b = this.toScreen((c1 + 1) * tw, (r1 + 1) * th);
+    c.strokeStyle = 'rgba(0,0,0,0.6)';
+    c.lineWidth = 3;
+    c.strokeRect(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5, Math.round(b.x - a.x) - 1, Math.round(b.y - a.y) - 1);
+    c.strokeStyle = erase ? '#ff6b7a' : ACCENT;
+    c.lineWidth = 1.5;
+    c.strokeRect(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5, Math.round(b.x - a.x) - 1, Math.round(b.y - a.y) - 1);
   }
 
   private ghost(): { type: ObjectFile; x: number; y: number } | null {

@@ -8,7 +8,9 @@ export type LoadResponse =
       bundle: ProjectBundle;
       migrated: boolean;
       /** Which file each scene/object/event sheet id came from. */
-      files: { scenes: Record<string, string>; objects: Record<string, string>; events: Record<string, string> };
+      files: { scenes: Record<string, string>; objects: Record<string, string>; events: Record<string, string>; tilesets: Record<string, string> };
+      /** Image files in the project, for pickers (e.g. "New tileset"). */
+      images?: string[];
     }
   | { ok: false; root: string; error: string; issues: Issue[] };
 
@@ -47,5 +49,5 @@ export interface FileWrite {
 /** Only project data files may be written by the editor UI. */
 export function isWritablePath(path: string): boolean {
   if (path.includes('..') || path.startsWith('/') || path.includes('\\')) return false;
-  return path === 'project.json' || /^(scenes|objects|events)\/[A-Za-z0-9 _.-]+\.json$/.test(path);
+  return path === 'project.json' || /^(scenes|objects|events|tilesets)\/[A-Za-z0-9 _.-]+\.json$/.test(path);
 }

@@ -1,0 +1,81 @@
+{
+  "id": "ground",
+  "image": "art/ground-tiles.png",
+  "name": "Ground",
+  "terrains": [
+    {
+      "id": "ground",
+      "name": "Ground",
+      "tiles": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "tileHeight": 16,
+  "tileWidth": 16,
+  "tiles": {
+    "0": {
+      "solid": "solid"
+    },
+    "1": {
+      "solid": "solid"
+    },
+    "10": {
+      "solid": "solid"
+    },
+    "11": {
+      "solid": "solid"
+    },
+    "12": {
+      "solid": "solid"
+    },
+    "13": {
+      "solid": "solid"
+    },
+    "14": {
+      "solid": "solid"
+    },
+    "15": {
+      "solid": "solid"
+    },
+    "2": {
+      "solid": "solid"
+    },
+    "3": {
+      "solid": "solid"
+    },
+    "4": {
+      "solid": "solid"
+    },
+    "5": {
+      "solid": "solid"
+    },
+    "6": {
+      "solid": "solid"
+    },
+    "7": {
+      "solid": "solid"
+    },
+    "8": {
+      "solid": "solid"
+    },
+    "9": {
+      "solid": "solid"
+    }
+  }
+}

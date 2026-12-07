@@ -22,6 +22,7 @@ const box = (id: string, w: number, h: number, behaviors: ObjectFile['behaviors'
 function level(blocks: InstanceData[], opts: { player?: { x: number; y: number }; follow?: boolean } = {}) {
   const player = opts.player ?? { x: 100, y: 200 };
   const bundle: ProjectBundle = {
+    tilesets: {},
     project: {
       formatVersion: 1,
       name: 'T',

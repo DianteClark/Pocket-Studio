@@ -20,6 +20,7 @@ const hero: ObjectFile = {
 
 function bundle(): ProjectBundle {
   return {
+    tilesets: {},
     project: { formatVersion: 3, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: {} },
     objects: { tile, hero },
     events: {},
@@ -34,7 +35,7 @@ function bundle(): ProjectBundle {
     },
   };
 }
-const files = { scenes: { s: 'scenes/s.json' }, objects: {}, events: {} };
+const files = { scenes: { s: 'scenes/s.json' }, objects: {}, events: {}, tilesets: {} };
 
 describe('ProjectDoc', () => {
   it('records edits for undo and redo, including the selection', () => {
