@@ -1,0 +1,18 @@
+{
+  "behaviors": [
+    {
+      "props": {
+        "degreesPerSecond": 90
+      },
+      "type": "rotate"
+    }
+  ],
+  "color": "#f5c542",
+  "height": 14,
+  "id": "spinner",
+  "kind": "box",
+  "name": "Spinner",
+  "originX": 0.5,
+  "originY": 0.5,
+  "width": 14
+}
