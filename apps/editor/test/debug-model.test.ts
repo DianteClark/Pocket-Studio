@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadProject } from '@pocket-studio/format';
 import { NodeFileSource } from '@pocket-studio/format/node';
 import { EventTracer, Input, World } from '@pocket-studio/runtime';
-import { explainObject } from '../src/renderer/editor/debug-model.js';
+import { explainMachine, explainObject } from '../src/renderer/editor/debug-model.js';
 
 const DIR = fileURLToPath(new URL('../../../examples/platformer', import.meta.url));
 
@@ -81,5 +81,31 @@ describe('why did / didn’t an event run, for one object', () => {
     const rows = s.why('hero1');
     expect(rows.find((r) => r.eventId === 'pit')).toMatchObject({ status: 'off' });
     expect(rows.find((r) => r.eventId === 'bad')!.summary).toMatch(/^Never runs: it has a problem\. Value: Unknown name "Nope"/);
+  });
+});
+
+describe('state machine in the debugger', () => {
+  it('shows the state, why the arrow isn’t taken, then that it was', async () => {
+    const s = await setup();
+    s.step(3);
+    const hero = () => s.world.getInstance('hero1')!;
+    const m = () => explainMachine(s.world.bundle, s.world.tracer!.at(s.world.tick - 1), s.world.eventProblems, hero(), 'hero')!;
+    let r = m();
+    expect(r.state).toBe('Playing');
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ label: 'Arrow Playing → Celebrating', status: 'blocked' });
+    expect(r.rows[0]!.summary).toMatch(/^Not taken: “Coin.Count = 0” was false \(First value = 9, needs = 0\)\.$/);
+
+    for (const c of s.world.instancesOf('coin')) c.destroy();
+    s.step();
+    r = m();
+    expect(r.state).toBe('Celebrating');
+    expect(r.rows[0]).toMatchObject({ label: 'Arrow Playing → Celebrating', status: 'ran', summary: 'Taken this frame: moved to Celebrating.' });
+    expect(r.rows[1]).toMatchObject({ label: 'Celebrating event 1', status: 'ran' });
+    s.step(2);
+    r = m();
+    expect(r.rows.map((x) => x.label)).toEqual(['Celebrating event 1']);
+    expect(r.rows[0]!.status).toBe('blocked'); // in the air after the hop
+    expect(r.rows[0]!.lines[0]!.detail).toMatch(/^In the air \(rising/);
   });
 });

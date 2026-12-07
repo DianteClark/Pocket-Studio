@@ -1,0 +1,21 @@
+{
+  "animations": {
+    "cloud": {
+      "fps": 0,
+      "frames": [
+        0
+      ],
+      "loop": false
+    }
+  },
+  "behaviors": [],
+  "defaultAnimation": "cloud",
+  "frameHeight": 16,
+  "frameWidth": 32,
+  "id": "cloud",
+  "image": "art/cloud.png",
+  "kind": "sprite",
+  "name": "Cloud",
+  "originX": 0.5,
+  "originY": 0.5
+}

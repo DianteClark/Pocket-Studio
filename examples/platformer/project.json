@@ -1,6 +1,6 @@
 {
   "backgroundColor": "#0e0e16",
-  "formatVersion": 2,
+  "formatVersion": 3,
   "globals": {
     "Coins": 0,
     "Total": 0

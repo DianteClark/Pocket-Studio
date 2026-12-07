@@ -69,5 +69,71 @@
   "kind": "sprite",
   "name": "Hero",
   "originX": 0.5,
-  "originY": 1
+  "originY": 1,
+  "stateMachine": {
+    "initial": "playing",
+    "states": [
+      {
+        "events": [],
+        "id": "playing",
+        "name": "Playing",
+        "x": 96,
+        "y": 72
+      },
+      {
+        "events": [
+          {
+            "id": "hop-note",
+            "kind": "comment",
+            "text": "Every coin collected: hop for joy."
+          },
+          {
+            "actions": [
+              {
+                "id": "hop-a",
+                "object": "hero",
+                "params": {
+                  "strength": 200
+                },
+                "type": "platformer.jump"
+              }
+            ],
+            "children": [],
+            "conditions": [
+              {
+                "id": "hop-c",
+                "object": "hero",
+                "params": {},
+                "type": "platformer.isOnGround"
+              }
+            ],
+            "id": "hop",
+            "kind": "event"
+          }
+        ],
+        "id": "celebrating",
+        "name": "Celebrating",
+        "x": 392,
+        "y": 72
+      }
+    ],
+    "transitions": [
+      {
+        "conditions": [
+          {
+            "id": "won-c",
+            "params": {
+              "comparison": "=",
+              "first": "Coin.Count",
+              "second": 0
+            },
+            "type": "system.compareValues"
+          }
+        ],
+        "from": "playing",
+        "id": "won",
+        "to": "celebrating"
+      }
+    ]
+  }
 }

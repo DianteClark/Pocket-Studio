@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadProject } from '@pocket-studio/format';
 import { NodeFileSource } from '@pocket-studio/format/node';
 import { EventTracer, Input, Timeline, World } from '@pocket-studio/runtime';
+import { msPerTick } from './budget.js';
 
 const STEP = 1 / 60;
 const DIR = fileURLToPath(new URL('../../../examples/platformer', import.meta.url));
@@ -28,7 +29,7 @@ describe('event tracing', () => {
   it('records which events were checked and which ran', async () => {
     const t = await traced();
     t.step();
-    expect(t.last().checked).toEqual(['start', 'collect', 'pit']);
+    expect(t.last().checked).toEqual(['won', 'start', 'collect', 'pit']); // the Hero's state machine arrow is checked first
     expect(t.last().ran).toEqual(['start']);
     t.step();
     expect(t.last().ran).toEqual([]);
@@ -133,9 +134,6 @@ describe('event tracing', () => {
   it('tracing costs little: 5,000 sprites plus events within the logic budget', async () => {
     const t = await traced();
     for (let i = 0; i < 5000; i++) t.world.spawn('coin', 20 + (i % 1200), 20 + (i % 200));
-    t.step(5);
-    const t0 = performance.now();
-    t.step(60);
-    expect((performance.now() - t0) / 60).toBeLessThan(4);
+    expect(msPerTick(() => t.step())).toBeLessThan(4);
   });
 });

@@ -1,0 +1,26 @@
+{
+  "animations": {
+    "spin": {
+      "fps": 10,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "loop": true
+    }
+  },
+  "behaviors": [],
+  "defaultAnimation": "spin",
+  "frameHeight": 12,
+  "frameWidth": 12,
+  "id": "coin",
+  "image": "art/coin.png",
+  "kind": "sprite",
+  "name": "Coin",
+  "originX": 0.5,
+  "originY": 0.5
+}

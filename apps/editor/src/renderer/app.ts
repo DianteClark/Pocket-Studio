@@ -3,6 +3,7 @@ import type { FileWrite, LoadResponse } from '../shared/api.js';
 import { DebugPanel } from './editor/debug-panel.js';
 import { ProjectDoc } from './editor/document.js';
 import { EventsView, GlobalsPanel } from './editor/events-view.js';
+import { StatesView, locateInMachines } from './editor/states-view.js';
 import { Inspector, LayersPanel, ObjectPalette } from './editor/panels.js';
 import { SceneView } from './editor/scene-view.js';
 
@@ -20,6 +21,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
  * autosave, and Play mode (which runs the in-memory project, unsaved edits
  * included, with the real engine).
  */
+type Mode = 'scene' | 'events' | 'states';
+
 export class App {
   readonly doc: ProjectDoc;
   readonly view: SceneView;
@@ -28,6 +31,7 @@ export class App {
   private inspector: Inspector;
   readonly events: EventsView;
   private globals: GlobalsPanel;
+  readonly states: StatesView;
   readonly debug: DebugPanel;
   /** Events that pause the game when they run. Kept for this editing session, not saved. */
   readonly breakpoints = new Set<string>();
@@ -35,7 +39,7 @@ export class App {
   private lastDebugTick = -1;
   private handledHit: object | null = null;
   /** Which editor is showing in the middle. */
-  mode: 'scene' | 'events' = 'scene';
+  mode: Mode = 'scene';
   private game: Game | null = null;
   /** Editor shown next to the running game, with edits applied live. */
   private split = false;
@@ -61,18 +65,21 @@ export class App {
     $('palette').replaceChildren(this.palette.el);
     $('layers').replaceChildren(this.layers.el);
     $('inspector').replaceChildren(this.inspector.el);
-    this.events = new EventsView(this.doc, host.assetUrl, {
-      has: (id) => this.breakpoints.has(id),
-      toggle: (id) => {
+    const bps = {
+      has: (id: string) => this.breakpoints.has(id),
+      toggle: (id: string) => {
         if (this.breakpoints.has(id)) this.breakpoints.delete(id);
         else this.breakpoints.add(id);
-        const bps = this.game?.tracer.breakpoints;
-        if (bps) {
-          bps.clear();
-          for (const b of this.breakpoints) bps.add(b);
+        const live = this.game?.tracer.breakpoints;
+        if (live) {
+          live.clear();
+          for (const b of this.breakpoints) live.add(b);
         }
       },
-    });
+    };
+    this.events = new EventsView(this.doc, host.assetUrl, bps);
+    this.states = new StatesView(this.doc, host.assetUrl, bps);
+    $('states-host').replaceChildren(this.states.el);
     this.debug = new DebugPanel(this.doc, host.assetUrl, {
       jumpToEvent: (eventId, aceId) => this.jumpToEvent(eventId, aceId),
       continue: () => this.togglePause(),
@@ -82,7 +89,7 @@ export class App {
     this.globals = new GlobalsPanel(this.doc);
     $('events-host').replaceChildren(this.events.el);
     for (const tab of document.querySelectorAll<HTMLButtonElement>('.stage-tabs .tab')) {
-      tab.onclick = () => this.setMode(tab.dataset.tab as 'scene' | 'events');
+      tab.onclick = () => this.setMode(tab.dataset.tab as Mode);
     }
 
     this.view.onStatus = (s) => {
@@ -141,23 +148,30 @@ export class App {
     for (const d of this.disposers) d();
     this.view.destroy();
     this.events.destroy();
+    this.states.destroy();
   }
 
-  /** Switch between laying out the scene and editing its events. */
-  setMode(mode: 'scene' | 'events') {
+  /** Switch between laying out the scene, editing its events, and editing state machines. */
+  setMode(mode: Mode) {
     if (this.game && !this.split) this.setSplit(true);
     this.mode = mode;
-    document.body.classList.toggle('mode-events', mode === 'events');
+    document.body.classList.toggle('mode-events', mode !== 'scene');
+    document.body.classList.toggle('mode-states', mode === 'states');
     for (const tab of document.querySelectorAll<HTMLButtonElement>('.stage-tabs .tab')) {
       tab.classList.toggle('active', tab.dataset.tab === mode);
       tab.setAttribute('aria-selected', String(tab.dataset.tab === mode));
     }
     $('events-host').hidden = mode !== 'events';
+    $('states-host').hidden = mode !== 'states';
+    if (mode !== 'states') this.states.clearLive();
     this.view.el.hidden = mode !== 'scene';
     $('inspector').replaceChildren(mode === 'events' ? this.globals.el : this.inspector.el);
     if (mode === 'events') {
       this.events.render();
       this.events.el.focus();
+    } else if (mode === 'states') {
+      this.states.render();
+      this.states.el.focus();
     } else {
       this.view.requestDraw();
       this.view.el.focus();
@@ -357,6 +371,7 @@ export class App {
     $('debug-host').hidden = true;
     $('debug-box').hidden = true;
     this.events.clearActivity();
+    this.states.clearLive();
     $('play').textContent = '▶ Play';
     $('play').classList.remove('stop');
     clearTimeout(this.statsTimer);
@@ -421,7 +436,7 @@ export class App {
     const secs = (t: number) => `${(t / 60).toFixed(2)} s`;
     const hit = g.paused ? g.breakpointHit : null;
     const label = hit
-      ? `Breakpoint: event ${this.events.numberOf(hit.eventId)} ran · ${secs(g.world.tick)}`
+      ? `Breakpoint: ${this.describeEvent(hit.eventId)} ran · ${secs(g.world.tick)}`
       : g.replaying
       ? `Replaying ${secs(g.world.tick)}`
       : g.paused
@@ -453,6 +468,7 @@ export class App {
     this.lastDebugTick = g.world.tick;
     this.debug.update(g);
     if (this.mode === 'events') this.events.showActivity(g.lastTrace, g.tracer.runs);
+    if (this.mode === 'states') this.states.showLive(g, this.debug.target);
     this.placeDebugBox(g);
   }
 
@@ -490,9 +506,28 @@ export class App {
   /** Show an event (and optionally one of its conditions/actions) in the sheet, next to the game. */
   jumpToEvent(eventId: string, aceId?: string) {
     if (this.game && !this.split) this.setSplit(true);
-    if (this.mode !== 'events') this.setMode('events');
-    this.events.reveal(aceId ?? eventId);
+    if (locateInMachines(this.doc.bundle, eventId)) {
+      if (this.mode !== 'states') this.setMode('states');
+      this.states.reveal(aceId ?? eventId);
+    } else {
+      if (this.mode !== 'events') this.setMode('events');
+      this.events.reveal(aceId ?? eventId);
+    }
     this.lastDebugTick = -1;
+  }
+
+  /** "event 4", or "Hero › Air event" / "arrow Ground → Air" for state machines. */
+  private describeEvent(id: string): string {
+    const loc = locateInMachines(this.doc.bundle, id);
+    if (!loc) return `event ${this.events.numberOf(id)}`;
+    const o = this.doc.bundle.objects[loc.objectId]!;
+    const sm = o.stateMachine!;
+    const name = (s: string) => (s === '*' ? 'Any state' : (sm.states.find((x) => x.id === s)?.name ?? '?'));
+    if (loc.transitionId) {
+      const t = sm.transitions.find((x) => x.id === loc.transitionId)!;
+      return `${o.name} arrow ${name(t.from)} → ${name(t.to)}`;
+    }
+    return `${o.name} › ${name(loc.stateId!)} event`;
   }
 
   /** Tell the player (gently) when some events were skipped because they have problems. */
@@ -557,9 +592,9 @@ export class App {
       else void this.startPlay();
       return;
     }
-    if (mod && (e.code === 'Digit1' || e.code === 'Digit2')) {
+    if (mod && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
       e.preventDefault();
-      this.setMode(e.code === 'Digit1' ? 'scene' : 'events');
+      this.setMode(e.code === 'Digit1' ? 'scene' : e.code === 'Digit2' ? 'events' : 'states');
       return;
     }
 

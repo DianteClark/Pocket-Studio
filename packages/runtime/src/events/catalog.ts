@@ -27,6 +27,7 @@ export type ParamType =
   | 'scene'
   | 'animation'
   | 'layer'
+  | 'state' // a state of the object's state machine
   | 'boolean';
 
 export interface ParamDef {
@@ -51,6 +52,8 @@ interface AceBase {
   kinds?: ObjectKind[];
   /** Only for objects with this behavior (e.g. "platformer"). */
   behavior?: string;
+  /** Only for objects that have a state machine. */
+  stateMachine?: boolean;
 }
 
 export interface ConditionDef extends AceBase {
@@ -69,11 +72,13 @@ export interface ActionDef extends AceBase {
 export interface EventContext extends ExprContext {
   dt: number;
   /** Replace the picked instances of an object type for the rest of this event. */
-  pick(objectId: string, list: Instance[]): void;
+  pick(objectId: string, list: readonly Instance[]): void;
   requestScene(sceneId: string | null): void;
   /** When tracing: the record of the condition being checked right now. */
   check: ConditionCheck | null;
   tracer: EventTracer | null;
+  /** Move an instance to a state of its machine. */
+  enterState(inst: Instance, stateId: string): void;
 }
 
 export type ConditionFn = (ctx: EventContext, negated: boolean) => boolean;
@@ -152,7 +157,7 @@ function gap(a: Instance, b: Instance): number {
   return Math.hypot(dx, dy);
 }
 
-function nearest(a: Instance, others: Instance[]): { inst: Instance; d: number } | null {
+function nearest(a: Instance, others: readonly Instance[]): { inst: Instance; d: number } | null {
   let best: { inst: Instance; d: number } | null = null;
   for (const b of others) {
     if (b === a || b.destroyed) continue;
@@ -567,7 +572,65 @@ export const CONDITIONS: ConditionDef[] = [
         return [falling, b?.onGround ? 'On the ground' : `Moving ${b && b.vy > 0 ? 'down' : 'up'} at ${fmt(Math.abs(b?.vy ?? 0))} px/s`];
       }),
   },
+  {
+    type: 'state.onEnter',
+    category: 'object',
+    name: 'On entering state',
+    description: 'The moment this object enters its current state. Use it inside a state for one-off actions (play a sound, set a speed…).',
+    display: 'On entering state',
+    params: [],
+    trigger: true,
+    stateMachine: true,
+    compile: (_p, info) => (ctx, neg) =>
+      filterPicked(ctx, info.object!.id, neg, (i) => {
+        const now = i.stateEnteredTick === ctx.world.tick;
+        if (!ctx.check) return now;
+        return [now, now ? `Entered ${stateName(i)} this frame` : `In ${stateName(i)} for ${fmt(i.stateTime)} s already`];
+      }),
+  },
+  {
+    type: 'state.isIn',
+    category: 'object',
+    name: 'Is in state',
+    description: 'True while this object is in a particular state of its state machine.',
+    display: 'Is in state {state}',
+    params: [{ id: 'state', name: 'State', type: 'state', default: '' }],
+    invertible: true,
+    stateMachine: true,
+    compile: (p, info) => {
+      const id = str(p, 'state');
+      return (ctx, neg) =>
+        filterPicked(ctx, info.object!.id, neg, (i) => (ctx.check ? [i.state === id, `In state ${stateName(i)}`] : i.state === id));
+    },
+  },
+  {
+    type: 'state.timeIn',
+    category: 'object',
+    name: 'Time in state',
+    description: 'Compare how long this object has been in its current state, e.g. ≥ 0.5 seconds.',
+    display: 'Time in state {comparison} {seconds} s',
+    params: [{ ...comparison, default: '>=' }, { id: 'seconds', name: 'Seconds', type: 'number', default: 1 }],
+    invertible: true,
+    stateMachine: true,
+    compile: (p, info) => {
+      const op = str(p, 'comparison');
+      const cmp = compare(op);
+      const secs = ex(p, 'seconds');
+      return (ctx, neg) =>
+        filterPicked(ctx, info.object!.id, neg, (i) =>
+          withSelf(ctx, i, () => {
+            const b = secs(ctx);
+            const r = cmp(i.stateTime, b);
+            return ctx.check ? [r, `In ${stateName(i)} for ${fmt(i.stateTime)} s, ${needs(op, b)}`] : r;
+          }),
+        );
+    },
+  },
 ];
+
+function stateName(i: Instance): string {
+  return i.type.stateMachine?.states.find((s) => s.id === i.state)?.name ?? (i.state || '(none)');
+}
 
 // ======================================================================
 // Actions
@@ -803,6 +866,19 @@ export const ACTIONS: ActionDef[] = [
     },
   },
   {
+    type: 'state.goTo',
+    category: 'object',
+    name: 'Go to state',
+    description: 'Move this object to another state of its state machine straight away.',
+    display: 'Go to state {state}',
+    params: [{ id: 'state', name: 'State', type: 'state', default: '' }],
+    stateMachine: true,
+    compile: (p, info) => {
+      const id = str(p, 'state');
+      return each(info.object!.id, (c, i) => c.enterState(i, id));
+    },
+  },
+  {
     type: 'platformer.jump',
     category: 'object',
     name: 'Jump / bounce',
@@ -836,6 +912,7 @@ export function appliesTo(def: AceBase, type: ObjectFile | undefined): boolean {
   if (!type) return false;
   if (def.kinds && !def.kinds.includes(type.kind)) return false;
   if (def.behavior && !type.behaviors.some((b) => b.type === def.behavior)) return false;
+  if (def.stateMachine && !type.stateMachine) return false;
   return true;
 }
 

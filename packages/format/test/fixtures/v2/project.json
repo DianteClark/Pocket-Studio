@@ -1,0 +1,15 @@
+{
+  "backgroundColor": "#0e0e16",
+  "formatVersion": 2,
+  "globals": {
+    "Coins": 0,
+    "Total": 0
+  },
+  "name": "Platformer Starter",
+  "pixelArt": true,
+  "resolution": {
+    "height": 180,
+    "width": 320
+  },
+  "startScene": "level1"
+}

@@ -13,7 +13,7 @@
  * so renaming never breaks references.
  */
 
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 export type Id = string;
 export type VarValue = number | string | boolean;
@@ -84,6 +84,43 @@ interface ObjectBase {
   originY: number;
   behaviors: BehaviorData[];
   variables?: Record<string, VarValue>;
+  /** Optional state machine: each copy of the object is always in exactly one state. */
+  stateMachine?: StateMachineData;
+}
+
+/**
+ * A state machine, drawn as boxes (states) and arrows (transitions).
+ * Each copy of the object is in one state at a time. Every tick, the
+ * transitions leaving its state are checked in order; the first whose
+ * conditions are all true moves it to the target state. Then the events of
+ * its (new) state run, with that copy picked as Self.
+ */
+export interface StateMachineData {
+  /** State each copy starts in. */
+  initial: Id;
+  states: StateData[];
+  transitions: TransitionData[];
+}
+
+export interface StateData {
+  id: Id;
+  name: string;
+  /** Position of the box in the diagram. */
+  x: number;
+  y: number;
+  /** Sprite animation to play on entering this state (optional). */
+  animation?: string;
+  /** Events that run while in this state (use "On entering state" for one-off actions). */
+  events: EventItem[];
+}
+
+export interface TransitionData {
+  id: Id;
+  /** State it leaves from, or "*" for any state. */
+  from: Id;
+  to: Id;
+  /** All must be true (none = move straight away). */
+  conditions: ConditionData[];
 }
 
 export interface AnimationData {

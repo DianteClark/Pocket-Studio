@@ -106,9 +106,13 @@ export function defOf(kind: 'condition' | 'action', type: string): ConditionDef 
 }
 
 /** How a parameter value reads in the sheet. */
-export function formatParam(bundle: ProjectBundle, def: ParamDef, value: ParamValue | undefined): string {
+export function formatParam(bundle: ProjectBundle, def: ParamDef, value: ParamValue | undefined, objectId?: string): string {
   const v = value ?? def.default;
   switch (def.type) {
+    case 'state': {
+      const st = (objectId ? bundle.objects[objectId]?.stateMachine?.states : undefined)?.find((s) => s.id === v);
+      return st?.name ?? (v ? `⟨missing state⟩` : '⟨choose⟩');
+    }
     case 'object':
       return bundle.objects[String(v)]?.name ?? (v ? `⟨missing ${String(v)}⟩` : '⟨choose⟩');
     case 'scene':
@@ -132,7 +136,7 @@ export function describeAce(bundle: ProjectBundle, kind: 'condition' | 'action',
   const def = defOf(kind, data.type);
   if (!def) return `Unknown ${kind} “${data.type}”`;
   let text = def.display;
-  for (const p of def.params) text = text.replace(`{${p.id}}`, formatParam(bundle, p, data.params[p.id]));
+  for (const p of def.params) text = text.replace(`{${p.id}}`, formatParam(bundle, p, data.params[p.id], data.object));
   return text;
 }
 

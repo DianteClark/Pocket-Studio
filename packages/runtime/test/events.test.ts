@@ -9,7 +9,7 @@ const box = (id: string, name: string, extra: Partial<ObjectFile> = {}): ObjectF
 /** Build a tiny project whose single scene runs the given events. */
 function project(events: EventItem[], opts: { globals?: Record<string, number | string>; instances?: { id: string; object: string; x: number; y: number }[] } = {}) {
   const bundle: ProjectBundle = {
-    project: { formatVersion: 2, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: opts.globals ?? { Score: 0 } },
+    project: { formatVersion: 3, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: opts.globals ?? { Score: 0 } },
     objects: {
       hero: box('hero', 'Hero', { variables: { Health: 3 } }),
       coin: box('coin', 'Coin'),

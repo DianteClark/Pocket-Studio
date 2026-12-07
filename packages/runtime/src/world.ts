@@ -37,6 +37,9 @@ export interface InstanceState {
   animFrame: number;
   animTime: number;
   text: string;
+  state: string;
+  stateTime: number;
+  stateEnteredTick: number;
   behaviors: [string, unknown][];
 }
 
@@ -63,6 +66,12 @@ export class Instance {
   animation = '';
   /** Current text, for text objects. */
   text = '';
+  /** State machine: current state id ('' until the machine first runs). */
+  state = '';
+  /** Seconds spent in the current state. */
+  stateTime = 0;
+  /** Tick the current state was entered (for "On entering state"). */
+  stateEnteredTick = -1;
   /** Index into the current animation's frame list. */
   animFrame = 0;
   animTime = 0;
@@ -130,9 +139,19 @@ export class Instance {
   }
 
   destroy() {
+    if (this.destroyed) return;
     this.destroyed = true;
+    structureVersion++;
   }
 }
+
+/**
+ * Bumped whenever the set or order of live instances may have changed
+ * (created, destroyed, moved between layers, retyped, restored). World's
+ * per-type index is rebuilt lazily when it sees a new value.
+ */
+let structureVersion = 0;
+const NO_INSTANCES: readonly Instance[] = Object.freeze([]);
 
 export class Layer {
   instances: Instance[] = [];
@@ -173,6 +192,9 @@ export class World {
   tracer: EventTracer | null = null;
   private byId = new Map<string, Instance>();
   private spawnCount = 0;
+  /** Live instances by object type, in draw order; see instancesOf. */
+  private byType = new Map<string, Instance[]>();
+  private byTypeVersion = -1;
 
   constructor(
     public bundle: ProjectBundle,
@@ -196,12 +218,14 @@ export class World {
   }
 
   private compileEvents() {
-    const sheet = this.scene.eventSheet ? this.bundle.events?.[this.scene.eventSheet] : undefined;
-    this.events = sheet
-      ? new EventRunner(sheet, this, this.globals, (target) => {
-          this.pendingScene ??= { scene: target };
-        })
-      : null;
+    // Always a runner: state machines run even in scenes without an event sheet.
+    const sheet = (this.scene.eventSheet ? this.bundle.events?.[this.scene.eventSheet] : undefined) ?? { id: '', name: '', events: [] };
+    const prev = this.events;
+    this.events = new EventRunner(sheet, this, this.globals, (target) => {
+      this.pendingScene ??= { scene: target };
+    });
+    // Keep stateful conditions' memory across recompiles (live edits).
+    if (prev) this.events.loadState(prev.saveState());
   }
 
   /** Problems found compiling this scene's events (empty if none). */
@@ -222,10 +246,26 @@ export class World {
   }
 
   /** Every live instance of an object type. */
-  instancesOf(objectId: string): Instance[] {
-    const out: Instance[] = [];
-    for (const i of this.instances()) if (i.type.id === objectId && !i.destroyed) out.push(i);
-    return out;
+  /**
+   * Live copies of an object type, in draw order. Cached: rebuilt in one pass
+   * only after something structural changed, so asking every tick (state
+   * machines, Coin.Count, picking) doesn't scan the whole scene each time.
+   * The list is shared: don't modify it.
+   */
+  instancesOf(objectId: string): readonly Instance[] {
+    if (this.byTypeVersion !== structureVersion) {
+      this.byType.clear();
+      for (const l of this.layers) {
+        for (const i of l.instances) {
+          if (i.destroyed) continue;
+          let list = this.byType.get(i.type.id);
+          if (!list) this.byType.set(i.type.id, (list = []));
+          list.push(i);
+        }
+      }
+      this.byTypeVersion = structureVersion;
+    }
+    return this.byType.get(objectId) ?? NO_INSTANCES;
   }
 
   /** Create a new instance at runtime. */
@@ -245,6 +285,7 @@ export class World {
     this.buildBehaviors(inst);
     layer.instances.push(inst);
     this.byId.set(id, inst);
+    structureVersion++;
     if (inst.solid !== 'none') this.solids.push(inst);
     return inst;
   }
@@ -302,6 +343,9 @@ export class World {
             animFrame: i.animFrame,
             animTime: i.animTime,
             text: i.text,
+            state: i.state,
+            stateTime: i.stateTime,
+            stateEnteredTick: i.stateEnteredTick,
             behaviors: i.behaviors.map((b) => [b.type, structuredClone(b.getState?.())] as [string, unknown]),
           })),
       })),
@@ -345,6 +389,9 @@ export class World {
         inst.animFrame = is.animFrame;
         inst.animTime = is.animTime;
         inst.text = is.text;
+        inst.state = is.state;
+        inst.stateTime = is.stateTime;
+        inst.stateEnteredTick = is.stateEnteredTick;
         layer.instances.push(inst);
         this.byId.set(inst.id, inst);
       }
@@ -361,6 +408,7 @@ export class World {
       }
     this.solids = [...this.instances()].filter((i) => i.solid !== 'none');
     if (s.events && this.events) this.events.loadState(s.events);
+    structureVersion++;
     // Behaviors created above may have drawn random numbers; put the sequence back.
     this.rng.state = s.rng;
   }
@@ -404,6 +452,11 @@ export class World {
       for (const [k, v] of Object.entries(type.variables ?? {})) if (!inst.variables.has(k)) inst.variables.set(k, v);
       if (type.kind === 'sprite' && !(inst.animation in type.animations)) inst.play(type.defaultAnimation, true);
       if (type.kind === 'text' && oldType.kind === 'text' && inst.text === oldType.text) inst.text = type.text;
+      // A state that no longer exists: start the machine again from its initial state.
+      if (inst.state && !type.stateMachine?.states.some((st) => st.id === inst.state)) {
+        inst.state = '';
+        inst.stateTime = 0;
+      }
       this.buildBehaviors(inst);
     }
     if (Object.keys(prev.objects).join() !== Object.keys(next.objects).join()) recompile = true;
@@ -422,6 +475,7 @@ export class World {
 
     this.solids = [...this.instances()].filter((i) => i.solid !== 'none' && !i.destroyed);
     this.removeDestroyed();
+    structureVersion++; // types swapped, layers reordered
     if (recompile) this.compileEvents();
   }
 
