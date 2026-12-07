@@ -22,7 +22,7 @@ export interface EventProblem {
 }
 
 type CompiledItem =
-  | { kind: 'event'; conditions: { fn: ConditionFn; negated: boolean }[]; actions: ActionFn[]; children: CompiledItem[] }
+  | { kind: 'event'; id: string; conditions: { id: string; fn: ConditionFn; negated: boolean }[]; actions: ActionFn[]; children: CompiledItem[] }
   | { kind: 'group'; children: CompiledItem[] };
 
 /** Expression environment for a project: global names and objects by name/id. */
@@ -67,6 +67,8 @@ export class EventRunner {
         sol().set(objectId, list);
       },
       requestScene,
+      check: null,
+      tracer: null,
     };
     let n = 0;
     this.items = this.compileList(sheet.events, () => ++n);
@@ -84,10 +86,10 @@ export class EventRunner {
       }
       const eventNumber = number();
       let broken = false;
-      const conditions: { fn: ConditionFn; negated: boolean }[] = [];
+      const conditions: { id: string; fn: ConditionFn; negated: boolean }[] = [];
       for (const c of item.conditions) {
         const fn = this.compileCondition(c, eventNumber);
-        if (fn) conditions.push({ fn, negated: !!c.negated });
+        if (fn) conditions.push({ id: c.id, fn, negated: !!c.negated });
         else broken = true;
       }
       const actions: ActionFn[] = [];
@@ -97,7 +99,7 @@ export class EventRunner {
         else broken = true;
       }
       const children = this.compileList(item.children, number);
-      if (!item.disabled && !broken) out.push({ kind: 'event', conditions, actions, children });
+      if (!item.disabled && !broken) out.push({ kind: 'event', id: item.id, conditions, actions, children });
     }
     return out;
   }
@@ -238,7 +240,11 @@ export class EventRunner {
   /** Run the sheet once (one logic tick). */
   tick(dt: number) {
     this.ctx.dt = dt;
+    const tracer = this.world.tracer?.enabled ? this.world.tracer : null;
+    this.ctx.tracer = tracer;
+    tracer?.beginTick(this.world.tick);
     this.run(this.items, new Map());
+    tracer?.endTick();
   }
 
   private run(items: CompiledItem[], parentSol: Map<string, Instance[]>) {
@@ -250,14 +256,25 @@ export class EventRunner {
       // Each event starts from its parent's picks; its conditions narrow them down.
       this.sol = new Map(parentSol);
       this.ctx.self = null;
+      const tracer = this.ctx.tracer;
+      tracer?.eventChecked(item.id);
       let pass = true;
       for (const c of item.conditions) {
-        if (!c.fn(this.ctx, c.negated)) {
-          pass = false;
-          break;
+        if (!pass) {
+          // Not checked: an earlier condition was false.
+          const skipped = tracer?.condition(item.id, c.id);
+          if (skipped) skipped.result = 'skipped';
+          continue;
         }
+        const check = tracer?.condition(item.id, c.id) ?? null;
+        this.ctx.check = check;
+        const ok = c.fn(this.ctx, c.negated);
+        this.ctx.check = null;
+        if (check) check.result = ok ? 'true' : 'false';
+        if (!ok) pass = false;
       }
       if (!pass) continue;
+      tracer?.eventRan(item.id, this.world.tick);
       for (const a of item.actions) a(this.ctx);
       if (item.children.length) this.run(item.children, this.sol);
     }

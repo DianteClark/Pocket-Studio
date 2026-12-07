@@ -4,8 +4,9 @@ import { FixedStep } from './loop.js';
 import { DEG } from './math.js';
 import { Renderer, type Texture } from './renderer.js';
 import { drawObject, loadProjectTextures, TextRenderer, type DrawAssets } from './sprites.js';
-import { initialGlobals, World } from './world.js';
+import { initialGlobals, World, type Instance } from './world.js';
 import { Timeline } from './rewind.js';
+import { EventTracer } from './events/trace.js';
 import type { VarValue } from '@pocket-studio/format';
 
 export interface GameOptions {
@@ -53,6 +54,10 @@ export class Game {
   recording = true;
   /** Playing back recorded input (after a rewind) instead of reading the keyboard. */
   replaying = false;
+  /** What events did each tick, for the debugger. */
+  readonly tracer = new EventTracer();
+  /** Set when a breakpoint paused the game: which event, at which tick. */
+  breakpointHit: { eventId: string; tick: number } | null = null;
 
   private textures = new Map<string, Texture>();
   private assets: DrawAssets;
@@ -75,7 +80,9 @@ export class Game {
   private createWorld(sceneId: string): World {
     const scene = this.bundle.scenes[sceneId];
     if (!scene) throw new Error(`No scene with id "${sceneId}"`);
-    return new World(this.bundle, scene, this.input, undefined, this.globals);
+    const world = new World(this.bundle, scene, this.input, undefined, this.globals);
+    world.tracer = this.tracer;
+    return world;
   }
 
   /** Load every sprite sheet the project uses. Call before start(). */
@@ -151,6 +158,7 @@ export class Game {
     this.world = this.createWorld(sceneId);
     this.loop.reset();
     this.timeline.clear();
+    this.tracer.reset();
   }
 
   /** Advance one logic tick, including any scene change events asked for. */
@@ -166,11 +174,13 @@ export class Game {
       this.timeline.rekey(this.world);
       this.input.replay(rec);
       this.world.step(this.loop.step);
+      this.checkBreakpoint();
       return;
     }
     this.input.update();
     if (this.recording) this.timeline.record(this.world, this.input.current);
     this.world.step(this.loop.step);
+    this.checkBreakpoint();
     const p = this.world.pendingScene;
     if (p) {
       this.world = this.createWorld(p.scene ?? this.world.scene.id);
@@ -179,17 +189,91 @@ export class Game {
     }
   }
 
+  /** Camera as drawn (pixel-art projects snap it to whole pixels). */
+  private drawnCamera() {
+    const w = this.world;
+    let x = w.camera.x;
+    let y = w.camera.y;
+    if (this.bundle.project.pixelArt) {
+      x = Math.round(x);
+      y = Math.round(y);
+    }
+    return { x, y };
+  }
+
+  /** Topmost visible object under a point on the canvas (CSS pixels from its top-left corner). */
+  instanceAt(cssX: number, cssY: number): Instance | undefined {
+    const dpr = window.devicePixelRatio || 1;
+    const v = this.renderer.viewport;
+    const lx = (cssX * dpr - v.x) / v.scale;
+    const ly = (cssY * dpr - v.y) / v.scale;
+    const res = this.bundle.project.resolution;
+    if (lx < 0 || ly < 0 || lx > res.width || ly > res.height) return undefined;
+    const cam = this.drawnCamera();
+    const layers = this.world.layers;
+    for (let li = layers.length - 1; li >= 0; li--) {
+      const layer = layers[li]!;
+      if (!layer.data.visible) continue;
+      const wx = lx + cam.x * layer.data.parallaxX;
+      const wy = ly + cam.y * layer.data.parallaxY;
+      for (let i = layer.instances.length - 1; i >= 0; i--) {
+        const inst = layer.instances[i]!;
+        if (!inst.visible || inst.destroyed) continue;
+        if (wx >= inst.left && wx <= inst.right && wy >= inst.top && wy <= inst.bottom) return inst;
+      }
+    }
+    return undefined;
+  }
+
+  /** Where an object appears on the canvas, in CSS pixels (for highlighting it). */
+  screenRectOf(inst: Instance): { left: number; top: number; width: number; height: number } {
+    const dpr = window.devicePixelRatio || 1;
+    const v = this.renderer.viewport;
+    const cam = this.drawnCamera();
+    const px = cam.x * inst.layer.data.parallaxX;
+    const py = cam.y * inst.layer.data.parallaxY;
+    const k = v.scale / dpr;
+    return {
+      left: (v.x / dpr) + (inst.left - px) * k,
+      top: (v.y / dpr) + (inst.top - py) * k,
+      width: inst.width * k,
+      height: inst.height * k,
+    };
+  }
+
+  /** Pause right after a tick in which a breakpoint event ran. */
+  private checkBreakpoint() {
+    const hit = this.tracer.hit;
+    if (!hit) return;
+    this.tracer.hit = null;
+    this.breakpointHit = hit;
+    this.paused = true;
+    this.replaying = false;
+  }
+
+  /** The trace of the last tick that ran (what "now" looks like to the debugger). */
+  get lastTrace() {
+    return this.tracer.at(this.world.tick - 1);
+  }
+
   // ------------------------------------------------------------------ rewind
 
   /** Pause and jump to the start of a recorded tick. Returns the tick reached. */
   seek(tick: number): number {
     this.paused = true;
-    return this.timeline.seek(this.world, this.input, tick, () => this.world.step(this.loop.step));
+    // Re-simulating past ticks must not count runs or trip breakpoints again.
+    this.tracer.live = false;
+    try {
+      return this.timeline.seek(this.world, this.input, tick, () => this.world.step(this.loop.step));
+    } finally {
+      this.tracer.live = true;
+    }
   }
 
   /** While paused: move one tick forward (replaying if it's recorded) or back. */
   stepFrame(delta: number) {
     this.paused = true;
+    this.breakpointHit = null;
     const target = this.world.tick + delta;
     if (target <= this.timeline.end) {
       this.seek(target);
@@ -200,6 +284,7 @@ export class Game {
 
   /** Continue playing from the current (possibly rewound) moment; the old future is discarded. */
   resume() {
+    this.breakpointHit = null;
     this.replaying = false;
     this.timeline.truncate(this.world.tick);
     this.input.update();

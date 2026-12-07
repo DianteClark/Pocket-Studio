@@ -1,6 +1,7 @@
 import type { InstanceData, LayerData, ObjectFile, ProjectBundle, SceneFile, VarValue } from '@pocket-studio/format';
 import { createBehavior, type BehaviorInstance } from './behaviors.js';
 import { EventRunner, type EventProblem } from './events/runner.js';
+import type { EventTracer } from './events/trace.js';
 import type { Input } from './input.js';
 import { hashString, Rng } from './math.js';
 
@@ -168,6 +169,8 @@ export class World {
   pendingScene: { scene: string | null } | null = null;
   /** The scene's compiled event sheet, if it has one. */
   events: EventRunner | null = null;
+  /** Records what events did each tick, for the debugger (set by the Game). */
+  tracer: EventTracer | null = null;
   private byId = new Map<string, Instance>();
   private spawnCount = 0;
 
