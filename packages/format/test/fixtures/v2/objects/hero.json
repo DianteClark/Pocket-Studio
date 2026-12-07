@@ -1,0 +1,73 @@
+{
+  "animations": {
+    "fall": {
+      "fps": 0,
+      "frames": [
+        7
+      ],
+      "loop": false
+    },
+    "idle": {
+      "fps": 2.5,
+      "frames": [
+        0,
+        1
+      ],
+      "loop": true
+    },
+    "jump": {
+      "fps": 0,
+      "frames": [
+        6
+      ],
+      "loop": false
+    },
+    "run": {
+      "fps": 12,
+      "frames": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "loop": true
+    }
+  },
+  "behaviors": [
+    {
+      "props": {
+        "fallAnimation": "fall",
+        "gravity": 900,
+        "idleAnimation": "idle",
+        "jumpAnimation": "jump",
+        "jumpStrength": 300,
+        "maxSpeed": 110,
+        "runAnimation": "run"
+      },
+      "type": "platformer"
+    },
+    {
+      "props": {
+        "bottom": false
+      },
+      "type": "stayInScene"
+    },
+    {
+      "props": {
+        "offsetX": 0,
+        "offsetY": -16,
+        "smoothing": 8
+      },
+      "type": "cameraFollow"
+    }
+  ],
+  "defaultAnimation": "idle",
+  "frameHeight": 16,
+  "frameWidth": 16,
+  "id": "hero",
+  "image": "art/hero.png",
+  "kind": "sprite",
+  "name": "Hero",
+  "originX": 0.5,
+  "originY": 1
+}

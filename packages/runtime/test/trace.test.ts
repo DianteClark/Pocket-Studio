@@ -28,7 +28,7 @@ describe('event tracing', () => {
   it('records which events were checked and which ran', async () => {
     const t = await traced();
     t.step();
-    expect(t.last().checked).toEqual(['start', 'collect', 'pit']);
+    expect(t.last().checked).toEqual(['won', 'start', 'collect', 'pit']); // the Hero's state machine arrow is checked first
     expect(t.last().ran).toEqual(['start']);
     t.step();
     expect(t.last().ran).toEqual([]);

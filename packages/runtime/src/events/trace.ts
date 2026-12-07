@@ -29,6 +29,8 @@ export interface ConditionCheck {
   instances: InstanceCheck[];
   /** True if more objects were checked than are listed. */
   truncated?: boolean;
+  /** For state machine arrows and state events: the object whose machine was running. */
+  owner?: string;
 }
 
 export interface TickTrace {

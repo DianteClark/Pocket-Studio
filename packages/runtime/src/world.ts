@@ -37,6 +37,9 @@ export interface InstanceState {
   animFrame: number;
   animTime: number;
   text: string;
+  state: string;
+  stateTime: number;
+  stateEnteredTick: number;
   behaviors: [string, unknown][];
 }
 
@@ -63,6 +66,12 @@ export class Instance {
   animation = '';
   /** Current text, for text objects. */
   text = '';
+  /** State machine: current state id ('' until the machine first runs). */
+  state = '';
+  /** Seconds spent in the current state. */
+  stateTime = 0;
+  /** Tick the current state was entered (for "On entering state"). */
+  stateEnteredTick = -1;
   /** Index into the current animation's frame list. */
   animFrame = 0;
   animTime = 0;
@@ -196,12 +205,14 @@ export class World {
   }
 
   private compileEvents() {
-    const sheet = this.scene.eventSheet ? this.bundle.events?.[this.scene.eventSheet] : undefined;
-    this.events = sheet
-      ? new EventRunner(sheet, this, this.globals, (target) => {
-          this.pendingScene ??= { scene: target };
-        })
-      : null;
+    // Always a runner: state machines run even in scenes without an event sheet.
+    const sheet = (this.scene.eventSheet ? this.bundle.events?.[this.scene.eventSheet] : undefined) ?? { id: '', name: '', events: [] };
+    const prev = this.events;
+    this.events = new EventRunner(sheet, this, this.globals, (target) => {
+      this.pendingScene ??= { scene: target };
+    });
+    // Keep stateful conditions' memory across recompiles (live edits).
+    if (prev) this.events.loadState(prev.saveState());
   }
 
   /** Problems found compiling this scene's events (empty if none). */
@@ -302,6 +313,9 @@ export class World {
             animFrame: i.animFrame,
             animTime: i.animTime,
             text: i.text,
+            state: i.state,
+            stateTime: i.stateTime,
+            stateEnteredTick: i.stateEnteredTick,
             behaviors: i.behaviors.map((b) => [b.type, structuredClone(b.getState?.())] as [string, unknown]),
           })),
       })),
@@ -345,6 +359,9 @@ export class World {
         inst.animFrame = is.animFrame;
         inst.animTime = is.animTime;
         inst.text = is.text;
+        inst.state = is.state;
+        inst.stateTime = is.stateTime;
+        inst.stateEnteredTick = is.stateEnteredTick;
         layer.instances.push(inst);
         this.byId.set(inst.id, inst);
       }
@@ -404,6 +421,11 @@ export class World {
       for (const [k, v] of Object.entries(type.variables ?? {})) if (!inst.variables.has(k)) inst.variables.set(k, v);
       if (type.kind === 'sprite' && !(inst.animation in type.animations)) inst.play(type.defaultAnimation, true);
       if (type.kind === 'text' && oldType.kind === 'text' && inst.text === oldType.text) inst.text = type.text;
+      // A state that no longer exists: start the machine again from its initial state.
+      if (inst.state && !type.stateMachine?.states.some((st) => st.id === inst.state)) {
+        inst.state = '';
+        inst.stateTime = 0;
+      }
       this.buildBehaviors(inst);
     }
     if (Object.keys(prev.objects).join() !== Object.keys(next.objects).join()) recompile = true;

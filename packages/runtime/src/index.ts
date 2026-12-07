@@ -29,7 +29,7 @@ export {
   type ParamType,
 } from './events/catalog.js';
 export { compileExpr, ExprError, toText, OBJECT_PROPERTIES, type ExprEnv, type Value } from './events/expr.js';
-export { EventRunner, exprEnv, checkEventSheet, type EventProblem } from './events/runner.js';
+export { EventRunner, exprEnv, checkEventSheet, checkStateMachine, type EventProblem } from './events/runner.js';
 export { Rng, hashString, parseColor, packColor } from './math.js';
 export {
   drawObject,

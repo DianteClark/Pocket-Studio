@@ -472,6 +472,97 @@ try {
   check(true, 'F8 continues');
   await stop();
 
+  // ================================================================ state machines
+  console.log('\nState machines');
+  await page.keyboard.press('Control+3');
+  await page.waitForSelector('.states-view .sm-state');
+  check((await page.locator('.sm-state').count()) === 2, 'the Hero starter has a 2-state machine');
+  check((await page.textContent('.sm-state:has(.sm-start) .sm-name')) === 'Playing', 'Playing is the start state');
+  check((await page.textContent('.sm-tlabel')) === 'Coin.Count = 0', 'the arrow reads as its condition');
+  await page.screenshot({ path: 'test-results/11-states.png' });
+
+  // Drag a state box: its position is saved (snapped to 8 px).
+  const cel = await page.locator('.sm-state:has-text("Celebrating")').boundingBox();
+  await page.mouse.move(cel.x + 40, cel.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(cel.x + 80, cel.y + 70, { steps: 4 });
+  await page.mouse.up();
+  const heroFile = () => JSON.parse(readFileSync(join(tempProject, 'objects/hero.json'), 'utf8'));
+  const savedNow = async () => page.waitForFunction(() => window.__editor.doc.dirty.size === 0, null, { timeout: 5000 });
+  await savedNow();
+  const movedState = heroFile().stateMachine.states.find((x) => x.id === 'celebrating');
+  check(movedState.x === 432 && movedState.y === 112, `dragging a state moves it, snapped (${movedState.x}, ${movedState.y})`);
+
+  // Add a "Dizzy" state: X makes the hero dizzy (a hop), and it recovers after 1 s.
+  await page.click('.sm-toolbar .btn.primary:has-text("State")');
+  const nameInput = page.locator('.sm-state-fields input');
+  await nameInput.fill('Dizzy');
+  await nameInput.press('Enter');
+  await nameInput.blur();
+  await page.waitForSelector('.sm-state:has-text("Dizzy")');
+  check(true, 'a new state can be added and named');
+  await page.click('.states-view .ev-tools .btn.primary');
+  await page.click('.ace-dialog .subject:has-text("Hero")');
+  await page.click('.ace-dialog .def-item:has-text("On entering state")');
+  await page.click('.ace-dialog .btn.primary:has-text("Done")');
+  await page.locator('.states-view .ev-event').last().locator('.btn.add-ace:has-text("Add action")').click();
+  await page.click('.ace-dialog .subject:has-text("Hero")');
+  await page.click('.ace-dialog .def-item:has-text("Jump / bounce")');
+  await page.click('.ace-dialog .btn.primary:has-text("Done")');
+  const dizzyEvent = await page.locator('.states-view .ev-event').last().innerText();
+  check(/On entering state/.test(dizzyEvent) && /Jump with strength 300/.test(dizzyEvent), `the state's own events read as sentences (${dizzyEvent.replace(/\s+/g, ' ').trim()})`);
+
+  await page.click('.sm-state:has-text("Playing")');
+  await page.selectOption('.sm-to', { label: 'Dizzy' });
+  await page.click('.ace-dialog .subject:has-text("Controls")');
+  await page.click('.ace-dialog .def-item:has-text("On button pressed")');
+  await page.selectOption('.ace-dialog select', 'action');
+  await page.click('.ace-dialog .btn.primary:has-text("Done")');
+  await page.click('.sm-state:has-text("Dizzy")');
+  await page.selectOption('.sm-to', { label: 'Playing' });
+  await page.click('.ace-dialog .subject:has-text("Hero")');
+  await page.click('.ace-dialog .def-item:has-text("Time in state")');
+  await page.click('.ace-dialog .btn.primary:has-text("Done")');
+  check((await page.locator('.sm-tlabel').allTextContents()).includes('Time in state ≥ 1 s'), 'arrows can be added with conditions');
+  check((await page.locator('.sm-toolbar .badge.error').count()) === 0, 'the machine has no problems');
+  await savedNow();
+  const sm = heroFile().stateMachine;
+  check(sm.states.length === 3 && sm.transitions.length === 3 && sm.states.find((x) => x.name === 'Dizzy').events.length === 1, 'the machine is saved in the object file');
+
+  // Undo removes the last arrow; redo brings it back.
+  await page.click('.sm-diagram', { position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  check((await page.locator('.sm-tlabel').count()) === 2, 'Ctrl+Z removes the last arrow');
+  await page.keyboard.press('Control+Shift+z');
+  check((await page.locator('.sm-tlabel').count()) === 3, 'Ctrl+Shift+Z puts it back');
+
+  // Play beside the diagram: the current state lights up and follows the game.
+  await play();
+  await page.click('#split');
+  await page.waitForSelector('.sm-state.current');
+  check((await page.textContent('.sm-state.current .sm-name')) === 'Playing', 'while playing, the current state lights up');
+  await page.click('#game');
+  await page.keyboard.press('KeyX');
+  const dizzyId = sm.states.find((x) => x.name === 'Dizzy').id;
+  await page.waitForFunction((id) => window.__game.world.getInstance('hero1').state === id, dizzyId, { timeout: 2000 });
+  await page.waitForTimeout(200);
+  check((await page.textContent('.sm-state.current .sm-name')) === 'Dizzy', 'pressing X moves the hero to Dizzy, live in the diagram');
+  check((await page.evaluate(() => window.__game.world.getInstance('hero1').y)) < 224, 'entering Dizzy made the hero hop');
+  const heroAt = await page.evaluate(() => {
+    const g = window.__game;
+    const r = g.screenRectOf(g.world.getInstance('hero1'));
+    const c = document.getElementById('game').getBoundingClientRect();
+    return { x: c.left + r.left + r.width / 2, y: c.top + r.top + r.height / 2 };
+  });
+  await page.mouse.click(heroAt.x, heroAt.y);
+  await page.waitForSelector('.why-state');
+  check((await page.textContent('.why-state')) === 'Dizzy', 'the debugger shows the inspected object\'s state');
+  check(/Arrow Dizzy → Playing.*not taken/is.test(await page.textContent('.debug')), 'and why its arrows were or weren\'t taken');
+  await page.screenshot({ path: 'test-results/12-states-live.png' });
+  await page.waitForFunction(() => window.__game.world.getInstance('hero1').state === 'playing', null, { timeout: 3000 });
+  check(true, 'after 1 s in Dizzy the hero goes back to Playing');
+  await stop();
+
   // ================================================================ engine (test scene)
   console.log('\nEngine stress test');
   await openEditor(testScene);

@@ -1857,3 +1857,306 @@ body.playing.split .timeline {
 body.mode-events .zoom-controls {
   display: none !important;
 }
+
+/* ------------------------------------------------------------------ state machines */
+
+.states-view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(180px, 45%) 1fr;
+  outline: none;
+}
+
+.sm-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.sm-toolbar .field-input {
+  width: auto;
+  min-width: 140px;
+}
+
+.sm-label-text {
+  color: var(--muted);
+}
+
+.sm-diagram {
+  position: relative;
+  overflow: auto;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--stage);
+  border-bottom: 1px solid var(--border);
+}
+
+.sm-canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.sm-arrows {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.sm-arrow {
+  fill: none;
+  stroke: #8a8aa8;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.sm-arrow.selected {
+  stroke: var(--accent-2);
+  stroke-width: 2.5;
+}
+
+.sm-arrow.broken {
+  stroke: var(--danger);
+  stroke-dasharray: 5 4;
+}
+
+.sm-arrow.fired {
+  stroke: var(--good);
+  stroke-width: 3;
+}
+
+.sm-arrow-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+}
+
+.sm-state,
+.sm-any {
+  position: absolute;
+  width: 168px;
+  height: 64px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.sm-any {
+  left: 16px;
+  top: 16px;
+  width: 96px;
+  height: 28px;
+  padding: 4px 10px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: default;
+  box-shadow: none;
+}
+
+.sm-state:hover {
+  border-color: var(--panel-3);
+  border-color: #3d3d55;
+}
+
+.sm-state.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.25), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.sm-state.broken {
+  border-color: rgba(255, 107, 122, 0.6);
+}
+
+.sm-state.current {
+  border-color: var(--good);
+  box-shadow: 0 0 0 3px rgba(107, 227, 154, 0.25), 0 0 22px rgba(107, 227, 154, 0.25);
+}
+
+.sm-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sm-sub {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sm-start {
+  position: absolute;
+  top: -9px;
+  right: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.sm-tlabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 190px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.sm-tlabel:hover,
+.sm-tlabel.selected {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.sm-tlabel.broken {
+  color: #ffc2c9;
+  border-color: rgba(255, 107, 122, 0.6);
+}
+
+.sm-tlabel.fired {
+  color: #0d2a1a;
+  background: var(--good);
+  border-color: var(--good);
+}
+
+.sm-detail {
+  position: relative;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.sm-detail > .events-view {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+}
+
+.sm-state-fields {
+  display: flex;
+  gap: 12px;
+  padding: 12px 18px 0;
+}
+
+.sm-state-fields .field {
+  flex: 1;
+  max-width: 260px;
+}
+
+.sm-help,
+.sm-transition {
+  max-width: 640px;
+  padding: 14px 18px 30px;
+}
+
+.sm-help p {
+  color: var(--muted);
+}
+
+.sm-transition h4 {
+  margin: 16px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sm-transition .field-row.three {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.sm-arrow-glyph {
+  padding-bottom: 6px;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.sm-cond {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.sm-cond.broken {
+  border-color: rgba(255, 107, 122, 0.6);
+}
+
+.sm-cond .spacer {
+  flex: 1;
+}
+
+.sm-cond .not {
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.sm-detail .button-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+body.mode-states .sidebar.right {
+  opacity: 0.45;
+}
+
+body.playing:not(.split) .states-host {
+  visibility: hidden;
+}
+
+body.playing.split .states-host {
+  right: 50%;
+}
+
+.why-state-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.why-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(107, 227, 154, 0.15);
+  color: var(--good);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}

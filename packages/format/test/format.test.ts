@@ -21,7 +21,7 @@ const EXAMPLE = fileURLToPath(new URL('../../../examples/test-scene', import.met
 function minimalFiles(overrides: Record<string, unknown> = {}): Record<string, string> {
   const files: Record<string, unknown> = {
     'project.json': {
-      formatVersion: 2,
+      formatVersion: 3,
       name: 'T',
       resolution: { width: 100, height: 100 },
       startScene: 's1',
@@ -203,6 +203,43 @@ describe('format version 2: events, globals, text', () => {
     expect(r.bundle.project.formatVersion).toBe(FORMAT_VERSION);
     expect(r.bundle.project.globals).toEqual({});
     expect(r.bundle.events).toEqual({});
+  });
+
+  it('upgrades a version 2 project (saved fixture, with events) in memory', async () => {
+    const dir = fileURLToPath(new URL('./fixtures/v2', import.meta.url));
+    const r = await loadProject(new NodeFileSource(dir));
+    expect(r.migrated).toBe(true);
+    expect(r.fromVersion).toBe(2);
+    expect(r.bundle.project.formatVersion).toBe(FORMAT_VERSION);
+    expect(Object.keys(r.bundle.events)).toEqual(['level1-events']);
+  });
+
+  it('validates state machines', async () => {
+    const sm = {
+      initial: 'idle',
+      states: [
+        { id: 'idle', name: 'Idle', x: 0, y: 0, events: [] },
+        { id: 'idle', name: 'Again', x: 0, y: 0, events: [{ kind: 'event', id: 'e', conditions: [], actions: [{ id: 'a', type: 'object.destroy', object: 'ghost', params: {} }], children: [] }] },
+      ],
+      transitions: [
+        { id: 't1', from: '*', to: 'idle', conditions: [] },
+        { id: 't2', from: 'nowhere', to: 'gone', conditions: [] },
+      ],
+    };
+    const files = minimalFiles({
+      'objects/box.json': { id: 'box', kind: 'box', name: 'Box', width: 10, height: 10, color: '#f00', originX: 0, originY: 0, behaviors: [], stateMachine: sm },
+    });
+    const err = (await loadProject(new MemorySource(files)).catch((e) => e)) as ProjectLoadError;
+    const msgs = err.issues.map((i) => `${i.path}|${i.message}`);
+    expect(msgs).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^stateMachine\.states\[1\]\.id\|duplicate state id "idle"/),
+        expect.stringMatching(/^stateMachine\.states\[1\]\.events\[0\]\.actions\[0\]\.object\|no object has id "ghost"/),
+        expect.stringMatching(/^stateMachine\.transitions\[1\]\.from\|no state has id "nowhere"/),
+        expect.stringMatching(/^stateMachine\.transitions\[1\]\.to\|no state has id "gone"/),
+      ]),
+    );
+    expect(msgs.some((m) => m.startsWith('stateMachine.transitions[0]'))).toBe(false); // "*" is allowed
   });
 
   it('loads event sheets and links them to scenes', async () => {

@@ -236,57 +236,108 @@ export function validateBundle(
     }
     c.id(sheet.id, 'id');
     c.str(sheet.name, 'name');
+    checkEventItems(c, bundle, sheet.events, 'events', new Set());
+    issues.push(...c.issues);
+  }
+
+  // State machines on object types.
+  for (const [key, o] of Object.entries(bundle.objects)) {
+    const sm = (o as { stateMachine?: unknown }).stateMachine;
+    if (sm === undefined) continue;
+    const c = new Checker(files.objects[key] ?? `objects/${key}.json`);
+    if (!c.obj(sm, 'stateMachine')) {
+      issues.push(...c.issues);
+      continue;
+    }
     const seen = new Set<string>();
-    const walk = (items: unknown, path: string) => {
-      if (!c.arr(items, path)) return;
-      items.forEach((item, i) => {
-        const p = `${path}[${i}]`;
-        if (!c.obj(item, p)) return;
-        c.id(item.id, `${p}.id`);
-        if (typeof item.id === 'string') {
-          if (seen.has(item.id)) c.fail(`${p}.id`, `duplicate id "${item.id}"`);
-          seen.add(item.id);
+    const stateIds = new Set<string>();
+    if (c.arr(sm.states, 'stateMachine.states')) {
+      if (sm.states.length === 0) c.fail('stateMachine.states', 'needs at least one state');
+      sm.states.forEach((st, i) => {
+        const p = `stateMachine.states[${i}]`;
+        if (!c.obj(st, p)) return;
+        c.id(st.id, `${p}.id`);
+        if (typeof st.id === 'string') {
+          if (stateIds.has(st.id)) c.fail(`${p}.id`, `duplicate state id "${st.id}"`);
+          stateIds.add(st.id);
+          seen.add(st.id);
         }
-        if (item.kind === 'comment') {
-          if (typeof item.text !== 'string') c.fail(`${p}.text`, 'should be text');
-        } else if (item.kind === 'group') {
-          c.str(item.name, `${p}.name`);
-          walk(item.children, `${p}.children`);
-        } else if (item.kind === 'event') {
-          for (const listName of ['conditions', 'actions'] as const) {
-            const list = item[listName];
-            if (!c.arr(list, `${p}.${listName}`)) continue;
-            list.forEach((ace, j) => {
-              const ap = `${p}.${listName}[${j}]`;
-              if (!c.obj(ace, ap)) return;
-              c.id(ace.id, `${ap}.id`);
-              if (typeof ace.id === 'string') {
-                if (seen.has(ace.id)) c.fail(`${ap}.id`, `duplicate id "${ace.id}"`);
-                seen.add(ace.id);
-              }
-              c.str(ace.type, `${ap}.type`);
-              if (ace.object !== undefined && (typeof ace.object !== 'string' || !bundle.objects[ace.object])) {
-                c.fail(`${ap}.object`, `no object has id "${String(ace.object)}"`);
-              }
-              if (c.obj(ace.params, `${ap}.params`)) {
-                for (const [k, v] of Object.entries(ace.params)) {
-                  const t = typeof v;
-                  if (t !== 'string' && t !== 'number' && t !== 'boolean') c.fail(`${ap}.params.${k}`, 'should be a number, text or true/false');
-                }
-              }
-            });
-          }
-          walk(item.children, `${p}.children`);
-        } else {
-          c.fail(`${p}.kind`, 'should be "event", "group" or "comment"');
-        }
+        c.str(st.name, `${p}.name`);
+        c.num(st.x, `${p}.x`);
+        c.num(st.y, `${p}.y`);
+        if (st.animation !== undefined && typeof st.animation !== 'string') c.fail(`${p}.animation`, 'should be text');
+        checkEventItems(c, bundle, st.events, `${p}.events`, seen);
       });
-    };
-    walk(sheet.events, 'events');
+    }
+    if (typeof sm.initial !== 'string' || !stateIds.has(sm.initial)) c.fail('stateMachine.initial', 'should name one of the states');
+    if (c.arr(sm.transitions, 'stateMachine.transitions')) {
+      sm.transitions.forEach((t, i) => {
+        const p = `stateMachine.transitions[${i}]`;
+        if (!c.obj(t, p)) return;
+        c.id(t.id, `${p}.id`);
+        if (typeof t.id === 'string') {
+          if (seen.has(t.id)) c.fail(`${p}.id`, `duplicate id "${t.id}"`);
+          seen.add(t.id);
+        }
+        if (t.from !== '*' && (typeof t.from !== 'string' || !stateIds.has(t.from))) c.fail(`${p}.from`, `no state has id "${String(t.from)}"`);
+        if (typeof t.to !== 'string' || !stateIds.has(t.to)) c.fail(`${p}.to`, `no state has id "${String(t.to)}"`);
+        checkAces(c, bundle, t.conditions, `${p}.conditions`, seen);
+      });
+    }
     issues.push(...c.issues);
   }
 
   return issues;
+}
+
+/** Check a list of conditions or actions: ids, types, object references, parameter values. */
+function checkAces(c: Checker, bundle: ProjectBundle, list: unknown, path: string, seen: Set<string>) {
+  if (!c.arr(list, path)) return;
+  list.forEach((ace, j) => {
+    const ap = `${path}[${j}]`;
+    if (!c.obj(ace, ap)) return;
+    c.id(ace.id, `${ap}.id`);
+    if (typeof ace.id === 'string') {
+      if (seen.has(ace.id)) c.fail(`${ap}.id`, `duplicate id "${ace.id}"`);
+      seen.add(ace.id);
+    }
+    c.str(ace.type, `${ap}.type`);
+    if (ace.object !== undefined && (typeof ace.object !== 'string' || !bundle.objects[ace.object])) {
+      c.fail(`${ap}.object`, `no object has id "${String(ace.object)}"`);
+    }
+    if (c.obj(ace.params, `${ap}.params`)) {
+      for (const [k, v] of Object.entries(ace.params)) {
+        const t = typeof v;
+        if (t !== 'string' && t !== 'number' && t !== 'boolean') c.fail(`${ap}.params.${k}`, 'should be a number, text or true/false');
+      }
+    }
+  });
+}
+
+/** Check a tree of events, groups and comments. */
+function checkEventItems(c: Checker, bundle: ProjectBundle, items: unknown, path: string, seen: Set<string>) {
+  if (!c.arr(items, path)) return;
+  items.forEach((item, i) => {
+    const p = `${path}[${i}]`;
+    if (!c.obj(item, p)) return;
+    c.id(item.id, `${p}.id`);
+    if (typeof item.id === 'string') {
+      if (seen.has(item.id)) c.fail(`${p}.id`, `duplicate id "${item.id}"`);
+      seen.add(item.id);
+    }
+    if (item.kind === 'comment') {
+      if (typeof item.text !== 'string') c.fail(`${p}.text`, 'should be text');
+    } else if (item.kind === 'group') {
+      c.str(item.name, `${p}.name`);
+      checkEventItems(c, bundle, item.children, `${p}.children`, seen);
+    } else if (item.kind === 'event') {
+      checkAces(c, bundle, item.conditions, `${p}.conditions`, seen);
+      checkAces(c, bundle, item.actions, `${p}.actions`, seen);
+      checkEventItems(c, bundle, item.children, `${p}.children`, seen);
+    } else {
+      c.fail(`${p}.kind`, 'should be "event", "group" or "comment"');
+    }
+  });
 }
 
 /** Allowed variable names (global and instance): usable in expressions. */

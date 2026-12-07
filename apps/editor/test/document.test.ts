@@ -20,7 +20,7 @@ const hero: ObjectFile = {
 
 function bundle(): ProjectBundle {
   return {
-    project: { formatVersion: 2, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: {} },
+    project: { formatVersion: 3, name: 'T', resolution: { width: 320, height: 180 }, startScene: 's', pixelArt: true, backgroundColor: '#000', globals: {} },
     objects: { tile, hero },
     events: {},
     scenes: {

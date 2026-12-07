@@ -16,6 +16,8 @@ export interface WhyLine {
 export interface WhyRow {
   eventId: string;
   number: number;
+  /** Heading for rows that aren't numbered sheet events (state machine arrows and state events). */
+  label?: string;
   status: 'ran' | 'blocked' | 'not-checked' | 'off' | 'broken';
   /** One-sentence summary in plain words. */
   summary: string;
@@ -63,7 +65,7 @@ export function explainObject(
   const numbers = eventNumbers(sheet);
   const walked: Walked[] = [];
   walk(sheet.events, null, false, walked);
-  const checks = new Map((trace?.conditions ?? []).map((c) => [c.conditionId, c]));
+  const checks = checksFor(trace, instanceId);
   const checked = new Set(trace?.checked ?? []);
   const ran = new Set(trace?.ran ?? []);
   const typeName = bundle.objects[typeId]?.name ?? typeId;
@@ -134,4 +136,73 @@ function lineFor(
     };
   }
   return { aceId: c.id, text, mark: check.result === 'true' ? 'pass' : 'fail', detail: check.detail };
+}
+
+/** Condition records by id, preferring the record made for this object (machines run once per object). */
+function checksFor(trace: TickTrace | undefined, instanceId: string) {
+  const checks = new Map<string, TickTrace['conditions'][number]>();
+  for (const c of trace?.conditions ?? []) {
+    const prev = checks.get(c.conditionId);
+    if (!prev || prev.owner !== instanceId) checks.set(c.conditionId, c);
+  }
+  return checks;
+}
+
+/**
+ * Explain one object's state machine at one moment: the state it's in, each
+ * arrow it could take from there (and why it did or didn't), and the events of
+ * its current state.
+ */
+export function explainMachine(
+  bundle: ProjectBundle,
+  trace: TickTrace | undefined,
+  problems: EventProblem[],
+  instance: { id: string; state: string; stateTime: number; stateEnteredTick: number },
+  typeId: string,
+): { state: string; since: string; rows: WhyRow[] } | null {
+  const sm = bundle.objects[typeId]?.stateMachine;
+  if (!sm) return null;
+  const name = (id: string) => (id === '*' ? 'Any state' : (sm.states.find((s) => s.id === id)?.name ?? '?'));
+  const checks = checksFor(trace, instance.id);
+  const mine = (id: string) => checks.get(id)?.owner === instance.id;
+  const ran = new Set(trace?.ran ?? []);
+  const justEntered = !!trace && instance.stateEnteredTick === trace.tick;
+  const broken = (ids: string[]) => problems.find((p) => ids.includes(p.id));
+  const rows: WhyRow[] = [];
+
+  for (const t of sm.transitions) {
+    const leaving = t.from === instance.state || (t.from === '*' && t.to !== instance.state);
+    const taken = justEntered && t.to === instance.state && ran.has(t.id) && t.conditions.every((c) => mine(c.id) && checks.get(c.id)!.result === 'true');
+    if (!leaving && !taken) continue;
+    const lines = t.conditions.map((c) => lineFor(bundle, c, mine(c.id) ? checks.get(c.id) : undefined, instance.id, typeId));
+    const base = { eventId: t.id, number: 0, label: `Arrow ${name(t.from)} → ${name(t.to)}`, lines };
+    const problem = broken([t.id, ...t.conditions.map((c) => c.id)]);
+    if (problem) rows.push({ ...base, status: 'broken', summary: `Never taken: it has a problem. ${problem.message}` });
+    else if (taken) rows.push({ ...base, status: 'ran', summary: `Taken this frame: moved to ${name(t.to)}.` });
+    else if (!trace) rows.push({ ...base, status: 'not-checked', summary: 'No record for this moment.' });
+    else if (justEntered) rows.push({ ...base, status: 'not-checked', summary: `Not checked yet: it only just entered ${name(instance.state)}.` });
+    else if (t.conditions.length && !t.conditions.some((c) => mine(c.id)))
+      rows.push({ ...base, status: 'not-checked', summary: 'Not checked: an earlier arrow was taken first.' });
+    else rows.push({ ...base, status: 'blocked', summary: `Not taken: ${firstFail(lines)}` });
+  }
+
+  const st = sm.states.find((s) => s.id === instance.state);
+  if (st) {
+    const walked: Walked[] = [];
+    walk(st.events, null, false, walked);
+    walked.forEach(({ event, off }, i) => {
+      const lines = event.conditions.map((c) => lineFor(bundle, c, mine(c.id) ? checks.get(c.id) : undefined, instance.id, typeId));
+      const base = { eventId: event.id, number: 0, label: `${st.name} event ${i + 1}`, lines };
+      const problem = broken([event.id, ...event.conditions.map((c) => c.id), ...event.actions.map((a) => a.id)]);
+      const checkedForMe = event.conditions.some((c) => mine(c.id));
+      const passed = checkedForMe && event.conditions.every((c) => checks.get(c.id)?.result === 'true');
+      if (off) rows.push({ ...base, status: 'off', summary: 'Switched off.' });
+      else if (problem) rows.push({ ...base, status: 'broken', summary: `Never runs: it has a problem. ${problem.message}` });
+      else if (!trace) rows.push({ ...base, status: 'not-checked', summary: 'No record for this moment.' });
+      else if (!event.conditions.length || passed) rows.push({ ...base, status: 'ran', summary: 'Ran this frame: all its conditions were true.' });
+      else if (!checkedForMe) rows.push({ ...base, status: 'not-checked', summary: 'Not checked this frame.' });
+      else rows.push({ ...base, status: 'blocked', summary: `Didn't run: ${firstFail(lines)}` });
+    });
+  }
+  return { state: name(instance.state), since: `${instance.stateTime.toFixed(2)} s`, rows };
 }

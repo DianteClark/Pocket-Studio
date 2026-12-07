@@ -1,0 +1,15 @@
+{
+  "align": "left",
+  "behaviors": [],
+  "color": "#ffffff",
+  "fontSize": 8,
+  "height": 13,
+  "id": "scoreText",
+  "kind": "text",
+  "name": "ScoreText",
+  "originX": 0,
+  "originY": 0,
+  "shadow": "#1b1b2e",
+  "text": "Coins: 0",
+  "width": 160
+}

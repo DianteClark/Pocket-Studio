@@ -16,6 +16,36 @@ import {
 } from './events-model.js';
 import { drawThumb } from './panels.js';
 
+/**
+ * Where the events being edited live: the scene's event sheet, or the events
+ * of one state in a state machine. The view only talks to this.
+ */
+export interface EventSource {
+  /** Heading, e.g. "Events · Level 1" or "While in Run". */
+  title(): string;
+  /** The list being edited, as a sheet (its `events` array is edited in place). */
+  sheet(): EventSheetFile;
+  /** Make a change (one undo step). */
+  edit(label: string, fn: (sheet: EventSheetFile) => void): void;
+  /** Problems in this list (unknown names etc.). */
+  problems(): EventProblem[];
+  /** Ids already used anywhere these events could clash with. */
+  usedIds(): Set<string>;
+  /** Shown when there are no events yet. */
+  emptyText?: string;
+}
+
+/** The current scene's event sheet. */
+export function sceneSheetSource(doc: ProjectDoc): EventSource {
+  return {
+    title: () => `Events · ${doc.scene.name}`,
+    sheet: () => doc.ensureSheet(),
+    edit: (label, fn) => doc.editSheet(doc.ensureSheet().id, label, fn),
+    problems: () => checkEventSheet(doc.bundle, doc.ensureSheet()),
+    usedIds: () => allIds(doc.ensureSheet()),
+  };
+}
+
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { className?: string } = {}, ...children: (Node | string)[]) => {
   const el = document.createElement(tag);
   Object.assign(el, props);
@@ -45,6 +75,7 @@ export class EventsView {
     private assetUrl: (p: string) => string,
     /** Breakpoints live in the editor session (not saved in the project). */
     private breakpoints: { has(id: string): boolean; toggle(id: string): void } = { has: () => false, toggle: () => {} },
+    private source: EventSource = sceneSheetSource(doc),
   ) {
     this.el.append(this.head, this.list);
     this.el.addEventListener('keydown', (e) => this.onKey(e));
@@ -62,7 +93,14 @@ export class EventsView {
   }
 
   private get sheet(): EventSheetFile {
-    return this.doc.ensureSheet();
+    return this.source.sheet();
+  }
+
+  /** Edit a different list of events (e.g. another state). */
+  setSource(source: EventSource) {
+    this.source = source;
+    this.selected = null;
+    this.render();
   }
 
   /** Count of problems in the current sheet. */
@@ -73,11 +111,11 @@ export class EventsView {
   }
 
   private edit(label: string, fn: (sheet: EventSheetFile) => void) {
-    this.doc.editSheet(this.sheet.id, label, fn);
+    this.source.edit(label, fn);
   }
 
   private uid(): string {
-    const used = allIds(this.sheet);
+    const used = this.source.usedIds();
     let id: string;
     do id = newId();
     while (used.has(id));
@@ -89,7 +127,7 @@ export class EventsView {
   render() {
     const sheet = this.sheet;
     this.problems.clear();
-    for (const p of checkEventSheet(this.doc.bundle, sheet)) {
+    for (const p of this.source.problems()) {
       const list = this.problems.get(p.id) ?? [];
       list.push(p);
       this.problems.set(p.id, list);
@@ -102,7 +140,7 @@ export class EventsView {
     const addComment = button('+ Comment', () => this.addComment(), 'small', 'Add a note (C)');
     const addGroup = button('+ Group', () => this.addGroup(), 'small', 'Add a group of events you can switch off together (G)');
     this.head.replaceChildren(
-      h('div', { className: 'ev-title' }, h('h2', {}, `Events · ${this.doc.scene.name}`), count ? h('span', { className: 'badge error', title: 'Events with problems are skipped when playing' }, `${count} problem${count === 1 ? '' : 's'}`) : ''),
+      h('div', { className: 'ev-title' }, h('h2', {}, this.source.title()), count ? h('span', { className: 'badge error', title: 'Events with problems are skipped when playing' }, `${count} problem${count === 1 ? '' : 's'}`) : ''),
       h('div', { className: 'ev-tools' }, addEvent, addComment, addGroup),
     );
 
@@ -112,7 +150,7 @@ export class EventsView {
           'div',
           { className: 'ev-empty' },
           h('h3', {}, 'No events yet'),
-          h('p', {}, 'Events are the rules of your game: when something happens, do something. For example, when the Hero touches a Coin, destroy the Coin and add 1 to the score.'),
+          h('p', {}, this.source.emptyText ?? 'Events are the rules of your game: when something happens, do something. For example, when the Hero touches a Coin, destroy the Coin and add 1 to the score.'),
           button('+ Add your first event', () => this.addEvent(), 'primary'),
         ),
       );
@@ -322,7 +360,7 @@ export class EventsView {
       kind,
       assetUrl: this.assetUrl,
       onSave: (data) => {
-        const used = allIds(this.sheet);
+        const used = this.source.usedIds();
         while (used.has(data.id)) data.id = newId();
         this.edit(kind === 'condition' ? 'Add condition' : 'Add action', (sheet) => {
           const loc = findItem(sheet.events, eventId);

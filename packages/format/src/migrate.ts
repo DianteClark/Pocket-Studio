@@ -24,6 +24,10 @@ const MIGRATIONS: Record<number, Migration> = {
     raw.events ??= {};
     return raw;
   },
+  // v2 → v3: object types may have a state machine. Nothing to convert; the
+  // version bump makes older Pocket Studio refuse v3 files instead of silently
+  // dropping their state machines.
+  2: (raw) => raw,
 };
 
 export class NewerFormatError extends Error {

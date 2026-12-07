@@ -1,7 +1,7 @@
 import type { Game, Instance, PlatformerBehavior } from '@pocket-studio/runtime';
 import { toText } from '@pocket-studio/runtime';
 import type { ProjectDoc } from './document.js';
-import { explainObject, type WhyRow } from './debug-model.js';
+import { explainMachine, explainObject, type WhyRow } from './debug-model.js';
 import { drawThumb } from './panels.js';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { className?: string } = {}, ...children: (Node | string)[]) => {
@@ -12,6 +12,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEle
 };
 
 const MARK: Record<string, string> = { pass: '✓', fail: '✗', skipped: '–', none: '·' };
+const ARROW_WORD: Partial<Record<WhyRow['status'], string>> = { ran: 'taken', blocked: 'not taken' };
 const STATUS: Record<WhyRow['status'], { icon: string; word: string }> = {
   ran: { icon: '✓', word: 'ran' },
   blocked: { icon: '✗', word: 'didn’t run' },
@@ -122,20 +123,29 @@ export class DebugPanel {
   }
 
   private whyList(game: Game, inst: Instance): Node[] {
+    const out: Node[] = [];
+    const machine = explainMachine(this.doc.bundle, game.lastTrace, game.world.eventProblems, inst, inst.type.id);
+    if (machine) {
+      out.push(h('h4', { className: 'why-state-head' }, 'State ', h('span', { className: 'why-state' }, machine.state), h('span', { className: 'subtle-inline' }, ` for ${machine.since}`)));
+      out.push(...this.whyRows(machine.rows));
+    }
     const sheet = this.doc.sheet;
-    if (!sheet) return [h('p', { className: 'panel-hint' }, 'This scene has no events yet.')];
+    if (!sheet) return out.length ? out : [h('p', { className: 'panel-hint' }, 'This scene has no events yet.')];
     const rows = explainObject(this.doc.bundle, sheet, game.lastTrace, game.world.eventProblems, inst.id, inst.type.id);
-    if (!rows.length) return [h('p', { className: 'panel-hint' }, `No events mention ${inst.type.name}.`)];
+    if (!rows.length) return [...out, h('p', { className: 'panel-hint' }, `No events mention ${inst.type.name}.`)];
+    return [...out, h('h4', {}, `Events about this ${inst.type.name}`), ...this.whyRows(rows)];
+  }
+
+  private whyRows(rows: WhyRow[]): Node[] {
     return [
-      h('h4', {}, `Events about this ${inst.type.name}`),
       ...rows.map((r) => {
         const s = STATUS[r.status];
         const head = h(
           'button',
           { className: `why-row ${r.status}`, title: 'Show this event' },
           h('span', { className: 'why-icon' }, s.icon),
-          h('span', { className: 'why-num' }, `Event ${r.number}`),
-          h('span', { className: 'why-word' }, s.word),
+          h('span', { className: 'why-num' }, r.label ?? `Event ${r.number}`),
+          h('span', { className: 'why-word' }, r.label?.startsWith('Arrow') ? (ARROW_WORD[r.status] ?? s.word) : s.word),
         );
         head.onclick = () => this.actions.jumpToEvent(r.eventId);
         const lines = r.lines.map((l) => {

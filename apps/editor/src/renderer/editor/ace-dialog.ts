@@ -269,6 +269,9 @@ export function openAceDialog(opts: AceDialogOptions) {
       case 'animation':
         options = object?.kind === 'sprite' ? Object.keys(object.animations).map((a) => [a, a]) : [];
         break;
+      case 'state':
+        options = (object?.stateMachine?.states ?? []).map((st) => [st.id, st.name]);
+        break;
       case 'layer':
         options = [['', 'Top layer'], ...doc.scene.layers.map((l) => [l.id, l.name] as [string, string])];
         break;
@@ -376,6 +379,7 @@ const comparisonWords: Record<string, string> = {
 
 function defaultFor(p: ParamDef, object: ObjectFile | undefined): ParamValue {
   if (p.type === 'animation' && object?.kind === 'sprite') return object.defaultAnimation;
+  if (p.type === 'state' && object?.stateMachine) return object.stateMachine.states[0]?.id ?? '';
   return p.default;
 }
 

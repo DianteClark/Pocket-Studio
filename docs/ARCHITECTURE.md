@@ -91,13 +91,17 @@ Event sheets are the no-code logic: each event is "when all these conditions are
 - **Problems** (unknown names, missing objects) are reported with event numbers. The editor flags them as you type; when playing, only the broken events are skipped.
 - **Globals** live on the Game and survive "Restart scene" and scene changes.
 
+## State machines
+
+An object type can have a state machine (`stateMachine` in its object file, format v3): states (Idle, Run, Hurt…), each with its own small event list and optional animation, and arrows (transitions) whose conditions say when to move. Every copy is in exactly one state (`Instance.state`, `stateTime`), saved in snapshots so rewind replays it exactly. Each tick the runner first runs every machine, per copy: arrows leaving the current state (or from "Any state") are checked in order and the first that passes moves it, then the current state's events run with that copy already picked. The scene's event sheet runs after, and can ask about states ("Is in state", "Time in state", `Hero.State`) or force one ("Go to state"). "On entering state" fires the tick a copy enters. Traced conditions carry the `owner` copy, so the debugger can say which arrow was taken, or which condition held it back, for the object being inspected. In the editor, `states-view.ts` draws the diagram and reuses the event sheet view (`EventsView` with an `EventSource`) for each state's events.
+
 ## Milestones
 
 | | Milestone | Playable result |
 | --- | --- | --- |
 | M1 | Foundation: repo, format, runtime core, Electron shell | Test scene of sprites moving at 60 fps, loaded from a project folder |
 | M2 ✓ | First playable editor: platformer engine, scene editor, event sheets, live editing, new projects from starters | A starter platformer with a character moving within 30 s of a new project (measured: ~1.5 s of app time) |
-| M3 | Debugger ✓, state machines, rewind ✓ | The "why didn't it fire?" inspector on real games |
+| M3 ✓ | Debugger, state machines, rewind | The "why didn't it fire?" inspector on real games |
 | M4 | Maps and audio: tilemap editor, sound designer, music studio | Full levels with sound and music, edited while the game runs |
 | M5 | Art tools: pixel + animation editor, paint mode, asset browser | A game whose every asset was made inside the engine |
 | M6 | Content, polish, export: data/dialogue, UI designer, game-feel presets, exporters | A finished game shipped to players |

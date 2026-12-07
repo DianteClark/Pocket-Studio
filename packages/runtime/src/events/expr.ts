@@ -197,9 +197,24 @@ function instanceProp(type: ObjectFile, prop: string, pos: number): ((i: Instanc
     case 'Animation':
       if (type.kind === 'sprite') return (i) => i?.animation ?? '';
       break;
+    case 'State':
+      if (type.stateMachine) {
+        const names = new Map(type.stateMachine.states.map((s) => [s.id, s.name]));
+        return (i) => names.get(i?.state ?? '') ?? '';
+      }
+      break;
+    case 'StateTime':
+      if (type.stateMachine) return (i) => i?.stateTime ?? 0;
+      break;
   }
   if (type.variables && prop in type.variables) return (i) => toValue(i?.variables.get(prop));
-  const options = [...OBJECT_PROPERTIES, ...(type.kind === 'text' ? ['Text'] : []), ...(type.kind === 'sprite' ? ['Animation'] : []), ...Object.keys(type.variables ?? {})];
+  const options = [
+    ...OBJECT_PROPERTIES,
+    ...(type.kind === 'text' ? ['Text'] : []),
+    ...(type.kind === 'sprite' ? ['Animation'] : []),
+    ...(type.stateMachine ? ['State', 'StateTime'] : []),
+    ...Object.keys(type.variables ?? {}),
+  ];
   throw new ExprError(`${type.name} has no "${prop}". Try ${options.join(', ')}`, pos);
 }
 

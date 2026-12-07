@@ -1,4 +1,4 @@
-import type { ActionData, ConditionData, EventItem, EventSheetFile, ObjectFile, ProjectBundle, VarValue } from '@pocket-studio/format';
+import type { ActionData, ConditionData, EventItem, EventSheetFile, ObjectFile, ProjectBundle, StateMachineData, VarValue } from '@pocket-studio/format';
 import type { Instance, World } from '../world.js';
 import {
   ACTION_BY_TYPE,
@@ -16,13 +16,24 @@ import { compileExpr, ExprError, type ExprEnv } from './expr.js';
 export interface EventProblem {
   /** Id of the condition/action (or event) at fault. */
   id: string;
-  /** 1-based event number, as shown in the sheet. */
+  /** 1-based event number, as shown in the sheet (or within a state). */
   eventNumber: number;
   message: string;
+  /** Set for problems inside a state machine, e.g. "Hero › state Jump". */
+  where?: string;
+}
+
+type CompiledCondition = { id: string; fn: ConditionFn; negated: boolean };
+
+interface CompiledMachine {
+  typeId: string;
+  initial: string;
+  states: Map<string, { name: string; animation?: string; items: CompiledItem[] }>;
+  transitions: { id: string; from: string; to: string; conditions: CompiledCondition[] }[];
 }
 
 type CompiledItem =
-  | { kind: 'event'; id: string; conditions: { id: string; fn: ConditionFn; negated: boolean }[]; actions: ActionFn[]; children: CompiledItem[] }
+  | { kind: 'event'; id: string; conditions: CompiledCondition[]; actions: ActionFn[]; children: CompiledItem[] }
   | { kind: 'group'; children: CompiledItem[] };
 
 /** Expression environment for a project: global names and objects by name/id. */
@@ -45,14 +56,19 @@ export class EventRunner {
   /** Persistent state of stateful conditions, by condition id (see CompileInfo.state). */
   private memory = new Map<string, unknown>();
   private items: CompiledItem[];
+  private machines: CompiledMachine[] = [];
   private sol = new Map<string, Instance[]>();
   private ctx: EventContext;
+  /** Where problems found right now are (state machine context), if not the main sheet. */
+  private where: string | undefined;
 
   constructor(
     readonly sheet: EventSheetFile,
     private world: World,
     globals: Map<string, VarValue>,
     requestScene: (sceneId: string | null) => void,
+    /** Compile the project's state machines too (off when only checking a sheet). */
+    withMachines = true,
   ) {
     const sol = () => this.sol;
     this.ctx = {
@@ -69,9 +85,40 @@ export class EventRunner {
       requestScene,
       check: null,
       tracer: null,
+      enterState: (inst, stateId) => this.enterState(inst, stateId),
     };
     let n = 0;
     this.items = this.compileList(sheet.events, () => ++n);
+    if (withMachines) {
+      for (const type of Object.values(world.bundle.objects)) {
+        if (type.stateMachine) this.machines.push(this.compileMachine(type, type.stateMachine));
+      }
+    }
+    this.where = undefined;
+  }
+
+  private compileMachine(type: ObjectFile, sm: StateMachineData): CompiledMachine {
+    const names = new Map(sm.states.map((st) => [st.id, st.name]));
+    const states: CompiledMachine['states'] = new Map();
+    for (const st of sm.states) {
+      this.where = `${type.name} › state ${st.name}`;
+      let n = 0;
+      states.set(st.id, { name: st.name, animation: st.animation, items: this.compileList(st.events, () => ++n) });
+    }
+    const transitions: CompiledMachine['transitions'] = [];
+    for (const t of sm.transitions) {
+      this.where = `${type.name} › ${t.from === '*' ? 'any state' : (names.get(t.from) ?? t.from)} → ${names.get(t.to) ?? t.to}`;
+      const conditions: CompiledCondition[] = [];
+      let broken = false;
+      for (const c of t.conditions) {
+        // Conditions about the object itself apply to the copy whose state this is.
+        const fn = this.compileCondition(c, 0);
+        if (fn) conditions.push({ id: c.id, fn, negated: !!c.negated });
+        else broken = true;
+      }
+      if (!broken) transitions.push({ id: t.id, from: t.from, to: t.to, conditions });
+    }
+    return { typeId: type.id, initial: sm.initial, states, transitions };
   }
 
   private compileList(items: EventItem[], number: () => number): CompiledItem[] {
@@ -86,7 +133,7 @@ export class EventRunner {
       }
       const eventNumber = number();
       let broken = false;
-      const conditions: { id: string; fn: ConditionFn; negated: boolean }[] = [];
+      const conditions: CompiledCondition[] = [];
       for (const c of item.conditions) {
         const fn = this.compileCondition(c, eventNumber);
         if (fn) conditions.push({ id: c.id, fn, negated: !!c.negated });
@@ -105,7 +152,7 @@ export class EventRunner {
   }
 
   private problem(id: string, eventNumber: number, message: string) {
-    this.problems.push({ id, eventNumber, message });
+    this.problems.push(this.where ? { id, eventNumber, message, where: this.where } : { id, eventNumber, message });
   }
 
   private compileParams(
@@ -144,6 +191,12 @@ export class EventRunner {
             break;
           case 'scene':
             if (typeof raw !== 'string' || !bundle.scenes[raw]) throw new Error(`${def.name}: choose a scene`);
+            out[def.id] = raw;
+            break;
+          case 'state':
+            if (!object?.stateMachine?.states.some((st) => st.id === raw)) {
+              throw new Error(object?.stateMachine ? `${def.name}: choose one of ${object.name}'s states` : `${object?.name ?? 'This object'} has no state machine`);
+            }
             out[def.id] = raw;
             break;
           case 'animation':
@@ -237,14 +290,78 @@ export class EventRunner {
     return def.compile(params, this.info(a.id, object));
   }
 
-  /** Run the sheet once (one logic tick). */
+  /** Run state machines, then the sheet, once (one logic tick). */
   tick(dt: number) {
     this.ctx.dt = dt;
     const tracer = this.world.tracer?.enabled ? this.world.tracer : null;
     this.ctx.tracer = tracer;
     tracer?.beginTick(this.world.tick);
+    for (const m of this.machines) this.runMachine(m, dt);
     this.run(this.items, new Map());
     tracer?.endTick();
+  }
+
+  /** Put an instance into a state of its machine (runs "On entering state" this tick). */
+  enterState(inst: Instance, stateId: string) {
+    inst.state = stateId;
+    inst.stateTime = 0;
+    inst.stateEnteredTick = this.world.tick;
+    const st = inst.type.stateMachine?.states.find((s) => s.id === stateId);
+    if (st?.animation) inst.play(st.animation, true);
+  }
+
+  /** While running a state machine: whose (for tracing). */
+  private owner: string | undefined;
+
+  private runMachine(m: CompiledMachine, dt: number) {
+    for (const inst of this.world.instancesOf(m.typeId)) {
+      if (inst.destroyed) continue;
+      if (!m.states.has(inst.state)) this.enterState(inst, m.initial);
+      const self = new Map([[m.typeId, [inst]]]);
+      this.owner = inst.id;
+      // Transitions out of the current state (or from "any state"), first match wins.
+      for (const t of m.transitions) {
+        if (t.from !== inst.state && !(t.from === '*' && t.to !== inst.state)) continue;
+        this.sol = new Map(self);
+        this.ctx.self = null;
+        this.ctx.tracer?.eventChecked(t.id);
+        if (this.checkConditions(t.id, t.conditions)) {
+          this.ctx.tracer?.eventRan(t.id, this.world.tick);
+          this.enterState(inst, t.to);
+          break;
+        }
+      }
+      const state = m.states.get(inst.state);
+      if (state) this.run(state.items, self);
+      if (!inst.destroyed) inst.stateTime += dt;
+    }
+    this.owner = undefined;
+  }
+
+  /** Check an event's (or transition's) conditions in order, tracing each. Narrows this.sol. */
+  private checkConditions(eventId: string, conditions: CompiledCondition[]): boolean {
+    const tracer = this.ctx.tracer;
+    let pass = true;
+    for (const c of conditions) {
+      if (!pass) {
+        const skipped = tracer?.condition(eventId, c.id);
+        if (skipped) {
+          skipped.result = 'skipped';
+          if (this.owner) skipped.owner = this.owner;
+        }
+        continue;
+      }
+      const check = tracer?.condition(eventId, c.id) ?? null;
+      this.ctx.check = check;
+      const ok = c.fn(this.ctx, c.negated);
+      this.ctx.check = null;
+      if (check) {
+        check.result = ok ? 'true' : 'false';
+        if (this.owner) check.owner = this.owner;
+      }
+      if (!ok) pass = false;
+    }
+    return pass;
   }
 
   private run(items: CompiledItem[], parentSol: Map<string, Instance[]>) {
@@ -258,22 +375,7 @@ export class EventRunner {
       this.ctx.self = null;
       const tracer = this.ctx.tracer;
       tracer?.eventChecked(item.id);
-      let pass = true;
-      for (const c of item.conditions) {
-        if (!pass) {
-          // Not checked: an earlier condition was false.
-          const skipped = tracer?.condition(item.id, c.id);
-          if (skipped) skipped.result = 'skipped';
-          continue;
-        }
-        const check = tracer?.condition(item.id, c.id) ?? null;
-        this.ctx.check = check;
-        const ok = c.fn(this.ctx, c.negated);
-        this.ctx.check = null;
-        if (check) check.result = ok ? 'true' : 'false';
-        if (!ok) pass = false;
-      }
-      if (!pass) continue;
+      if (!this.checkConditions(item.id, item.conditions)) continue;
       tracer?.eventRan(item.id, this.world.tick);
       for (const a of item.actions) a(this.ctx);
       if (item.children.length) this.run(item.children, this.sol);
@@ -288,5 +390,16 @@ export class EventRunner {
  */
 export function checkEventSheet(bundle: ProjectBundle, sheet: EventSheetFile): EventProblem[] {
   const stub = { bundle } as unknown as World;
-  return new EventRunner(sheet, stub, new Map(), () => {}).problems;
+  return new EventRunner(sheet, stub, new Map(), () => {}, false).problems;
+}
+
+/** Check one object type's state machine (all its states' events and transitions). */
+export function checkStateMachine(bundle: ProjectBundle, objectId: string): EventProblem[] {
+  const type = bundle.objects[objectId];
+  if (!type?.stateMachine) return [];
+  const only = { ...bundle, objects: { ...bundle.objects } };
+  // Compile just this machine: hide the others' machines.
+  for (const [id, o] of Object.entries(only.objects)) if (id !== objectId && o.stateMachine) only.objects[id] = { ...o, stateMachine: undefined };
+  const stub = { bundle: only } as unknown as World;
+  return new EventRunner({ id: '', name: '', events: [] }, stub, new Map(), () => {}).problems;
 }
