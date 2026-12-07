@@ -365,6 +365,54 @@ try {
   check(Math.abs(placed.x - 200) < 4, `P plays from the mouse position (hero at x ${placed.x.toFixed(0)})`);
   await stop();
 
+  // ================================================================ rewind
+  console.log('\nRewind');
+  await play();
+  check(await page.isVisible('#timeline'), 'the rewind timeline shows while playing');
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(900);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('F8');
+  await page.waitForTimeout(100);
+  const live = await page.evaluate(() => ({ tick: window.__game.world.tick, x: window.__game.world.getInstance('hero1').x, snap: window.__game.world.snapshot() }));
+  check((await page.textContent('#tl-label')).startsWith('Paused at'), `F8 pauses (${await page.textContent('#tl-label')})`);
+
+  // Drag the playhead back to a third of the way.
+  const track = await page.locator('#tl-track').boundingBox();
+  await page.mouse.move(track.x + track.width * 0.33, track.y + track.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width * 0.3, track.y + track.height / 2, { steps: 3 });
+  await page.mouse.up();
+  const rewound = await page.evaluate(() => ({ tick: window.__game.world.tick, x: window.__game.world.getInstance('hero1').x }));
+  check(rewound.tick < live.tick * 0.5 && rewound.x < live.x, `dragging the timeline rewinds (tick ${live.tick} → ${rewound.tick}, hero x ${live.x.toFixed(0)} → ${rewound.x.toFixed(0)})`);
+  check((await page.textContent('#tl-label')).startsWith('Rewound to'), 'the label says it is rewound');
+  await page.screenshot({ path: 'test-results/08-rewound.png' });
+
+  await page.click('#game');
+  const beforeStep = await page.evaluate(() => window.__game.world.tick);
+  await page.keyboard.press('Period');
+  const afterStep = await page.evaluate(() => window.__game.world.tick);
+  check(afterStep === beforeStep + 1, `"." steps forward one frame (${beforeStep} → ${afterStep}, rewound at ${rewound.tick})`);
+  await page.keyboard.press('Comma');
+  check((await page.evaluate(() => window.__game.world.tick)) === rewound.tick, '"," steps back one frame');
+
+  // Replay to the end: with nothing changed, it lands exactly where play did.
+  await page.click('#tl-replay');
+  await page.waitForFunction((t) => window.__game.world.tick >= t && window.__game.paused, live.tick, { timeout: 10000 });
+  const replayed = await page.evaluate(() => window.__game.world.snapshot());
+  check(replayed === live.snap, 'Replay reproduces the run exactly');
+
+  // Rewind and continue from the past: the old future is dropped.
+  await page.evaluate(() => window.__game.seek(60));
+  await page.click('#tl-toggle');
+  await page.waitForTimeout(200);
+  const resumed = await page.evaluate(() => ({ paused: window.__game.paused, end: window.__game.timeline.end, tick: window.__game.world.tick }));
+  check(!resumed.paused && resumed.end < live.tick && resumed.end === resumed.tick, `▶ continues from the rewound moment (recording now ends at ${resumed.end})`);
+  await stop();
+
   // ================================================================ engine (test scene)
   console.log('\nEngine stress test');
   await openEditor(testScene);

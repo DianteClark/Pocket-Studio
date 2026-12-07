@@ -11,7 +11,8 @@ export {
   type BehaviorType,
 } from './behaviors.js';
 export { overlaps, moveX, moveY, isOnGround, type Bounds } from './collision.js';
-export { clampCamera, initialGlobals } from './world.js';
+export { clampCamera, initialGlobals, type WorldState, type InstanceState } from './world.js';
+export { Timeline } from './rewind.js';
 export {
   CONDITIONS,
   ACTIONS,

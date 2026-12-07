@@ -32,6 +32,7 @@ Vite needs `--configLoader runner` (already in the scripts) because the config i
 ## Rules
 
 - **Determinism.** Logic runs in fixed 1/60 s ticks. Use `world.rng`, never `Math.random`, in anything that affects game state. `World.snapshot()` must match across identical runs (there's a test).
+- **Rewind-safe state.** Rewind restores snapshots and re-simulates, so every bit of running state must be saveable: behaviors implement `getState`/`setState`; stateful conditions/actions use `info.state(() => …)`, never closure variables. `packages/runtime/test/rewind.test.ts` checks exact replay on every example.
 - **Format changes.** Bump `FORMAT_VERSION`, add a migration in `packages/format/src/migrate.ts`, and add a fixture test. Files are written with `stableStringify` (sorted keys) so Git diffs stay clean. Reference things by `id`, never by name.
 - **Speed budgets are tests.** Launch → first frame < 2 s; 5,000 sprites with logic < 4 ms per tick. Don't regress them.
 - **Runtime stays small.** No dependencies in `packages/runtime` without a strong reason.

@@ -2,7 +2,7 @@
 
 An offline, all-in-one 2D game engine. Open it, and get a character moving on screen in under 30 seconds. Art, maps, sound, music and logic all live in one project and feed the running game live.
 
-> Status: early development. Milestone 2 (first playable editor) is complete: you can make small games. Next: the debugger, state machines and rewind.
+> Status: early development. Milestone 2 (first playable editor) is complete: you can make small games. Milestone 3 in progress: rewind works; the debugger and state machines are next.
 
 ## Goals
 
@@ -39,6 +39,7 @@ The editor opens on the starter level. **New…** (Ctrl+N) starts a fresh projec
 | Game rules | Open the **Events** tab (**Ctrl+2**). Each event reads like a sentence: *Hero: On collision with Coin → Coin: Destroy, System: Add 1 to Coins.* Click **+ Event**, pick a condition, then **+ Add action**. Mistakes are flagged as you type. |
 | Tune behaviors | Select an object: under **every copy** you can change its behaviors (speed, jump strength, gravity…) and variables, or add new ones. |
 | Play | **F5** or the **Play** button. Arrow keys / WASD to run, **Space** to jump. **Esc** to stop. **P** plays from the mouse position. |
+| Rewind | While playing, the bar at the bottom records the last 30 seconds. **F8** pauses; drag the bar to rewind; **,** / **.** step one frame (Shift for 10). **▶** continues from that moment; **⟳ Replay** plays your recorded moves again with any changes you've made since, so you can rewind, tweak the jump, and watch the same attempt. |
 | Edit while playing | While playing, click **⧉ Edit while playing**: the editor and game sit side by side and every change (moving things, painting, tuning behaviors, editing events, undo) applies to the running game without restarting. Click the game to control it again. |
 
 Changes save automatically.

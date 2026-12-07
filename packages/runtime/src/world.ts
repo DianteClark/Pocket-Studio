@@ -6,6 +6,39 @@ import { hashString, Rng } from './math.js';
 
 export type InstanceInit = Pick<InstanceData, 'x' | 'y' | 'angle' | 'scaleX' | 'scaleY' | 'variables'>;
 
+/** Everything needed to put a running world back exactly as it was (rewind). */
+export interface WorldState {
+  tick: number;
+  rng: number;
+  spawnCount: number;
+  camera: { x: number; y: number };
+  prevCamera: { x: number; y: number };
+  globals: [string, VarValue][];
+  layers: { id: string; instances: InstanceState[] }[];
+  events: Map<string, unknown> | null;
+}
+
+export interface InstanceState {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  angle: number;
+  scaleX: number;
+  scaleY: number;
+  prevX: number;
+  prevY: number;
+  prevAngle: number;
+  visible: boolean;
+  mirrored: boolean;
+  variables: [string, VarValue][];
+  animation: string;
+  animFrame: number;
+  animTime: number;
+  text: string;
+  behaviors: [string, unknown][];
+}
+
 /** A placed object in the running game. */
 export class Instance {
   x: number;
@@ -216,6 +249,10 @@ export class World {
   /** (Re)create an instance's behaviors from its type, carrying over running state like velocity. */
   private buildBehaviors(inst: Instance) {
     const old = new Map(inst.behaviors.map((b) => [b.type, b]));
+    // Rebuilding (live edit / rewind) mustn't consume random numbers: the game's
+    // future should be the same as if nothing had been rebuilt.
+    const rebuilding = inst.behaviors.length > 0;
+    const rng = this.rng.state;
     inst.behaviors.length = 0;
     inst.solid = 'none';
     for (const b of inst.type.behaviors) {
@@ -226,6 +263,103 @@ export class World {
       if (state !== undefined) beh.setState?.(state);
       inst.behaviors.push(beh);
     }
+    if (rebuilding) this.rng.state = rng;
+  }
+
+  // ------------------------------------------------------------------ rewind
+
+  /** A complete, independent copy of the world's state. */
+  saveState(): WorldState {
+    return {
+      tick: this.tick,
+      rng: this.rng.state,
+      spawnCount: this.spawnCount,
+      camera: { ...this.camera },
+      prevCamera: { ...this.prevCamera },
+      globals: structuredClone([...this.globals]),
+      layers: this.layers.map((l) => ({
+        id: l.id,
+        instances: l.instances
+          .filter((i) => !i.destroyed)
+          .map((i) => ({
+            id: i.id,
+            type: i.type.id,
+            x: i.x,
+            y: i.y,
+            angle: i.angle,
+            scaleX: i.scaleX,
+            scaleY: i.scaleY,
+            prevX: i.prevX,
+            prevY: i.prevY,
+            prevAngle: i.prevAngle,
+            visible: i.visible,
+            mirrored: i.mirrored,
+            variables: structuredClone([...i.variables]),
+            animation: i.animation,
+            animFrame: i.animFrame,
+            animTime: i.animTime,
+            text: i.text,
+            behaviors: i.behaviors.map((b) => [b.type, structuredClone(b.getState?.())] as [string, unknown]),
+          })),
+      })),
+      events: this.events?.saveState() ?? null,
+    };
+  }
+
+  /**
+   * Put the world back to a saved state. Uses the project as it is now, so
+   * after a live edit you can rewind and replay with the change in place.
+   */
+  loadState(s: WorldState) {
+    this.tick = s.tick;
+    this.rng.state = s.rng;
+    this.spawnCount = s.spawnCount;
+    Object.assign(this.camera, s.camera);
+    Object.assign(this.prevCamera, s.prevCamera);
+    this.globals.clear();
+    for (const [k, v] of s.globals) this.globals.set(k, v);
+    this.pendingScene = null;
+    this.byId.clear();
+    const existing = new Map(this.layers.map((l) => [l.id, l]));
+    this.layers = [];
+    for (const ls of s.layers) {
+      const data = this.scene.layers.find((l) => l.id === ls.id) ?? existing.get(ls.id)?.data;
+      if (!data) continue;
+      const layer = new Layer(data);
+      this.layers.push(layer);
+      for (const is of ls.instances) {
+        const type = this.bundle.objects[is.type];
+        if (!type) continue;
+        const inst = new Instance(is.id, type, layer, { x: is.x, y: is.y, angle: is.angle, scaleX: is.scaleX, scaleY: is.scaleY });
+        inst.prevX = is.prevX;
+        inst.prevY = is.prevY;
+        inst.prevAngle = is.prevAngle;
+        inst.visible = is.visible;
+        inst.mirrored = is.mirrored;
+        inst.variables.clear();
+        for (const [k, v] of is.variables) inst.variables.set(k, v);
+        inst.animation = is.animation;
+        inst.animFrame = is.animFrame;
+        inst.animTime = is.animTime;
+        inst.text = is.text;
+        layer.instances.push(inst);
+        this.byId.set(inst.id, inst);
+      }
+    }
+    // Behaviors after every instance exists (some look at the world, e.g. "on ground").
+    this.solids = [];
+    for (const ls of s.layers)
+      for (const is of ls.instances) {
+        const inst = this.byId.get(is.id);
+        if (!inst) continue;
+        this.buildBehaviors(inst);
+        const saved = new Map(is.behaviors);
+        for (const b of inst.behaviors) if (saved.has(b.type)) b.setState?.(structuredClone(saved.get(b.type)));
+      }
+    this.solids = [...this.instances()].filter((i) => i.solid !== 'none');
+    if (s.events && this.events) this.events.loadState(s.events);
+    // Behaviors created above may have drawn random numbers; put the sequence back.
+    this.rng.state = s.rng;
   }
 
   // ------------------------------------------------------------------ live editing
